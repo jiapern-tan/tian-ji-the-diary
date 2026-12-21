@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>田记 · 四象限日记</title>
-<meta name="claude:search" content="田记是一个四象限日记 app：每天一页分成三餐、时间轴、碎碎念、感恩四格，四格都写了就盖上一枚朱砂印章。有连续打卡天数、留白卡、里程碑印章收藏、月历、按格回顾和感恩罐。纸墨风格的文青设计，像手账或晨间日记。">
+<meta name="claude:search" content="田记是一个四象限日记 app：每天一页分成三餐、时间轴、碎碎念、感恩四格，四格都写了就盖上一枚朱砂印章；可以用说的，让 Claude 把话分进四格。有连续打卡、留白卡、里程碑印章、月历、按格回顾、感恩罐、中英文切换和小音效。纸墨风格的文青设计，像手账或晨间日记。A four-square journal with voice entry, streaks and seals.">
 <meta name="theme-color" content="#F4F2EC" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#15181D" media="(prefers-color-scheme: dark)">
 <meta name="description" content="田记 · 四象限日记：三餐、时间轴、碎碎念、感恩，写满四格盖一枚章。">
@@ -13,7 +13,7 @@
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@1,500&family=Noto+Serif+SC:wght@600;900&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;0,700;1,500&family=EB+Garamond:ital,wght@0,400;0,500;1,400&family=Noto+Serif+SC:wght@600;900&display=swap">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/lxgw-wenkai-webfont@1.7.0/lxgwwenkai-regular.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/lxgw-wenkai-webfont@1.7.0/lxgwwenkai-bold.css">
 <link rel="stylesheet" href="style.css">
@@ -22,10 +22,12 @@
 <header class="bar">
   <a class="logo" href="#today" aria-label="田记，回到今天"><span class="logo-mark"></span><span class="logo-tx">田记</span></a>
   <button class="streak" id="streak" type="button" hidden></button>
-  <nav class="tabs" aria-label="页面">
+  <nav class="tabs" aria-label="Tianji">
     <a href="#today" data-v="today">今日</a>
     <a href="#review" data-v="review">回顾</a>
   </nav>
+  <button class="lang" id="lang" type="button">EN</button>
+  <claude-share></claude-share>
 </header>
 <main id="view"><div class="boot"><p>正在翻开日记本…</p></div></main>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>

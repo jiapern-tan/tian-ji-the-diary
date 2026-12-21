@@ -23,9 +23,12 @@ async function cloudStore() {
   if (!db || !user) return null;
   const uid = await user.id();
   if (!uid) return null;
+  let isOwner = false, canWrite = null;
+  try { isOwner = !!(await user.isOwner()); } catch { /* 不知道就当不是 */ }
+  try { canWrite = await user.can?.('data.write') ?? null; } catch { /* 没说 */ }
   const col = db.collection('data/users/' + uid);
   return {
-    kind: 'cloud',
+    kind: 'cloud', isOwner, canWrite,
     canPhoto: !!assets,
     subscribe(onDays, onError) {
       return col.onSnapshot(snap => {
@@ -44,8 +47,8 @@ async function cloudStore() {
     async upload(blob) { const r = await assets.upload(blob); return { id: r.id }; },
     async url(ref) { return ref?.id ? '/_blob/' + ref.id : ''; },
     async deletePhoto(ref) { try { if (ref?.id) await assets.delete(ref.id); } catch { /* 已经没了 */ } },
-    // 只有"今天盖章没、连续几日"，没有日记内容；给每晚的提醒用，只有你自己读得到
-    async saveStatus(s) { await db.doc('status/streak').set(s); },
+    // 只有"今天盖章没、连续几日"，没有日记内容；给主人每晚的提醒用，只有主人读写得到
+    saveStatus: isOwner ? async s => { await db.doc('status/streak').set(s); } : null,
   };
 }
 
@@ -72,7 +75,7 @@ async function localStore() {
   const urls = new Map();
   let notify = null;
   return {
-    kind: 'local',
+    kind: 'local', isOwner: true, canWrite: true,
     canPhoto: true,
     subscribe(onDays) {
       notify = onDays;
@@ -102,7 +105,7 @@ async function localStore() {
 function memoryStore() {
   const photos = new Map();
   return {
-    kind: 'memory',
+    kind: 'memory', isOwner: true, canWrite: true,
     canPhoto: true,
     subscribe(onDays) { setTimeout(() => onDays({}, { fromCache: false })); return () => {}; },
     async save() {},
