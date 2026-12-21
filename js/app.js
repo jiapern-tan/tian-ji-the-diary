@@ -8,8 +8,10 @@ import { renderReview, refreshReview, setReviewHooks } from './review.js';
 import { sealSVG } from './seal.js';
 import { earnedMilestones } from './streak.js';
 import { LOGO } from './icons.js';
+import { reduced } from './core.js';
 import { t, getLang, setLang, applyDocLang, msName } from './i18n.js';
-import { sfx } from './sfx.js';
+import { sfx, sfxOn, setSfx } from './sfx.js';
+import { ICON } from './icons.js';
 
 const view = document.getElementById('view');
 document.querySelector('.logo-mark').innerHTML = LOGO;
@@ -22,8 +24,45 @@ function paintBar() {
   const lb = document.getElementById('lang');
   lb.textContent = t('lang_btn');
   lb.setAttribute('aria-label', t('lang_aria'));
+  paintSnd();
   document.querySelectorAll('.tabs a').forEach(a => a.setAttribute('aria-current', a.dataset.v === S.view ? 'page' : 'false'));
 }
+// 一键开关音效
+function paintSnd() {
+  const b = document.getElementById('snd');
+  const on = sfxOn();
+  b.innerHTML = on ? ICON.sound : ICON.mute;
+  b.setAttribute('aria-pressed', String(on));
+  b.setAttribute('aria-label', on ? t('sound_on') : t('sound_off'));
+  b.title = on ? t('sound_on') : t('sound_off');
+  b.classList.toggle('off', !on);
+}
+document.getElementById('snd').addEventListener('click', e => {
+  setSfx(!sfxOn());
+  paintSnd();
+  bounce(e.currentTarget);
+  if (sfxOn()) sfx('pop');
+  toast(sfxOn() ? t('sound_on_t') : t('sound_off_t'), { ms: 1600 });
+  const sw = document.getElementById('sfx'); if (sw) sw.setAttribute('aria-checked', String(sfxOn()));
+});
+addEventListener('tianji:sfx', paintSnd);
+
+// —— 开场：田记的印在中间，几行字，然后一起往上飘走 ——
+const splash = document.getElementById('splash');
+const splashT0 = performance.now();
+let splashDone = false;
+function hideSplash() {
+  if (!splash || splashDone) return;
+  splashDone = true;
+  if (reduced()) { splash.remove(); return; }
+  splash.classList.add('leave');
+  setTimeout(() => splash.remove(), 1300);
+}
+function splashWhenReady() { setTimeout(hideSplash, Math.max(0, 2700 - (performance.now() - splashT0))); }
+splash?.addEventListener('click', hideSplash);
+addEventListener('keydown', hideSplash, { once: true });
+setTimeout(hideSplash, 8000);
+
 let lastStreak = null;
 function updateBar() {
   const el = document.getElementById('streak');
@@ -178,6 +217,7 @@ function finishLoad() {
   for (const [date, d] of Object.entries(S.days)) sealedNow[date] = isSealed(d);
   checkMilestones();
   transition(() => render());
+  splashWhenReady();
   pushStatus();
   if (S.store.kind === 'memory') toast(t('memory_warn'), { ms: 8000 });
 }

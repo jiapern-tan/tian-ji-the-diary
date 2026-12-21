@@ -7,6 +7,8 @@ import { sealSVG } from './seal.js';
 import { MILESTONES, nextMilestone, MAX_CARDS } from './streak.js';
 import { ICON } from './icons.js';
 import { sfx, sfxOn, setSfx } from './sfx.js';
+import { syncConfigured, getSupabase, getSyncState, onSyncState } from './store.js';
+import { lsGet } from './util.js';
 
 let root = null;
 let hooks = { goToDay: () => {}, setLang: () => {} };
@@ -72,17 +74,19 @@ export function renderReview(el, { animate = true } = {}) {
 
 <section class="blk set">
   <h2>${t('settings')}</h2>
+  ${syncConfigured() ? acctRow() : ''}
   <div class="srow"><div><b>${t('lang_row')}</b><p>${t('lang_desc')}</p></div>
     <div class="seg" role="group" aria-label="${t('lang_row')}"><button type="button" data-lang="zh" aria-pressed="${lang === 'zh'}">中文</button><button type="button" data-lang="en" aria-pressed="${lang === 'en'}">English</button></div></div>
-  <div class="srow"><div><b>${lang === 'en' ? 'Sound effects' : '音效'}</b><p>${lang === 'en' ? 'Soft sounds when you stamp a seal, add something or tear it off.' : '盖章、添加、撕纸时的小声音。'}</p></div>
-    <button type="button" class="switch" role="switch" id="sfx" aria-checked="${sfxOn()}" aria-label="${lang === 'en' ? 'Sound effects' : '音效'}"><i></i></button></div>
+  <div class="srow"><div><b>${t('sound_row')}</b><p>${t('sound_desc')}</p></div>
+    <button type="button" class="switch" role="switch" id="sfx" aria-checked="${sfxOn()}" aria-label="${t('sound_row')}"><i></i></button></div>
   <div class="srow"><div><b>${t('remind')}</b><p>${t('remind_desc')}</p></div>
     <select id="remind" aria-label="${t('remind')}">${[0, 19, 20, 21, 22, 23].map(h => `<option value="${h}" ${S.remind === h ? 'selected' : ''}>${h ? pad(h) + ':00' : t('remind_off')}</option>`).join('')}</select></div>
   <div class="srow"><div><b>${t('cal_remind')}</b><p>${t('cal_remind_desc')}</p></div>
     <div class="sbtns"><a class="btn ghost" id="gcal" href="${esc(gcalLink())}" target="_blank" rel="noopener">${ICON.bell}${t('cal_google')}</a><button class="btn ghost" type="button" data-act="ics">${ICON.download}${t('cal_ics')}</button></div></div>
+  ${!globalThis.claude ? keyRow() : ''}
   <div class="srow"><div><b>${t('backup')}</b><p>${t('backup_desc')}</p></div>
     <div class="sbtns"><button class="btn ghost" type="button" data-act="export">${ICON.download}${t('export')}</button><label class="btn ghost">${ICON.upload}${t('import')}<input class="vh" type="file" accept="application/json,.json" id="import"></label></div></div>
-  <div class="srow"><div><b>${t('where')}</b><p>${S.store?.kind === 'cloud' ? t('where_cloud') : S.store?.kind === 'local' ? t('where_local') : t('where_memory')}</p></div></div>
+  <div class="srow"><div><b>${t('where')}</b><p>${S.store?.kind === 'cloud' ? t('where_cloud') : S.store?.kind === 'sync' ? t('where_sync') : S.store?.kind === 'local' ? (syncConfigured() ? t('where_local_login') : t('where_local')) : t('where_memory')}</p></div></div>
   <p class="ver">${t('ver', { n: st.written })}</p>
 </section>
 </section>`;
@@ -97,6 +101,26 @@ export function renderReview(el, { animate = true } = {}) {
     setTimeout(() => sec.classList.remove('enter'), 1200);
   }
 }
+
+let acctEmail = '';
+function acctRow() {
+  if (S.store?.kind === 'sync') {
+    const st = getSyncState();
+    return `<div class="srow acct"><div><b>${t('acct_in', { email: esc(S.store.email) })}</b><p>${t('acct_in_desc')}</p><p class="sync-st" id="sync-st" data-s="${st}">${st ? t('sync_' + st) : ''}</p></div>
+    <div class="sbtns"><button class="btn ghost" type="button" data-act="sync-now">${t('sync_now')}</button><button class="btn ghost" type="button" data-act="acct-out">${t('acct_out')}</button></div></div>`;
+  }
+  return `<div class="srow acct"><div><b>${t('acct')}</b><p>${t('acct_desc')}</p>
+    <form class="acct-f" id="acct-f"><input type="email" id="acct-email" autocomplete="email" inputmode="email" placeholder="${t('acct_email_ph')}" value="${esc(acctEmail)}" required><button class="btn" type="submit">${t('acct_send')}</button></form>
+    <p class="acct-msg" id="acct-msg" aria-live="polite"></p>
+    <form class="acct-f" id="acct-code" hidden><input id="acct-otp" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="${t('acct_code_ph')}"><button class="btn ghost" type="submit">${t('acct_verify')}</button></form>
+  </div></div>`;
+}
+function keyRow() {
+  const has = !!lsGet('tianji.akey', '');
+  return `<div class="srow"><div><b>${t('ai_row')}${has ? ` <span class="ok-tag">${t('ai_on')}</span>` : ''}</b><p>${t('ai_desc')}</p>
+    <form class="acct-f" id="akey-f"><input type="password" id="akey" autocomplete="off" spellcheck="false" placeholder="${has ? '••••••••' : t('ai_ph')}"><button class="btn ghost" type="submit">${t('ai_save')}</button>${has ? `<button class="btn ghost" type="button" data-act="akey-clear">${t('ai_clear')}</button>` : ''}</form></div></div>`;
+}
+onSyncState(st => { const el = document.getElementById('sync-st'); if (el) { el.dataset.s = st; el.textContent = st ? t('sync_' + st) : ''; } });
 
 export function refreshReview() {
   if (!root?.isConnected) return;
@@ -244,7 +268,7 @@ function bind(sec) {
     if (b.dataset.range) { sfx('tap'); S.rrange = b.dataset.range; sec.querySelectorAll('[data-range]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); drawRBody(); return; }
     if (b.dataset.rtab) { sfx('tap'); S.rtab = b.dataset.rtab; sec.querySelectorAll('[data-rtab]').forEach(x => x.setAttribute('aria-selected', String(x === b))); moveInk(); drawRBody(); return; }
     if (b.dataset.lang) { if (b.dataset.lang !== getLang()) { sfx('flip'); hooks.setLang(b.dataset.lang); } return; }
-    if (b.id === 'sfx') { setSfx(!sfxOn()); b.setAttribute('aria-checked', String(sfxOn())); sfx('pop'); return; }
+    if (b.id === 'sfx') { setSfx(!sfxOn()); b.setAttribute('aria-checked', String(sfxOn())); sfx('pop'); dispatchEvent(new CustomEvent('tianji:sfx')); return; }
     switch (b.dataset.act) {
       case 'mprev': case 'mnext': {
         sfx('flip');
@@ -253,6 +277,12 @@ function bind(sec) {
         S.calMonth = ymd(d).slice(0, 7); drawCal(true); break;
       }
       case 'jar': bounce(b, 1.06); drawJar(); break;
+      case 'sync-now': sfx('tap'); S.store?.syncNow?.(); break;
+      case 'acct-out': {
+        try { await S.store.signOut(); } catch { /* 已经退出 */ }
+        toast(t('acct_out_t')); setTimeout(() => location.reload(), 700); break;
+      }
+      case 'akey-clear': localStorage.removeItem('tianji.akey'); toast(t('ai_cleared')); refreshReview(); break;
       case 'ics': {
         try { const ok = await saveFile('tianji-reminder.ics', icsText(), 'text/calendar'); toast(ok ? '✓ .ics' : t('export_no')); }
         catch (err) { toast(err?.code === 'host_unavailable' ? t('export_host') : t('export_fail')); }
@@ -270,6 +300,37 @@ function bind(sec) {
         } finally { b.disabled = false; b.innerHTML = old; }
         break;
       }
+    }
+  });
+  sec.addEventListener('submit', async e => {
+    e.preventDefault();
+    const f = e.target;
+    if (f.id === 'akey-f') {
+      const v = f.querySelector('#akey').value.trim();
+      if (!v) return;
+      lsSet('tianji.akey', v); sfx('done'); toast(t('ai_saved')); refreshReview();
+      return;
+    }
+    const sb = await getSupabase().catch(() => null);
+    const msg = sec.querySelector('#acct-msg');
+    if (!sb) { msg.textContent = t('acct_err'); return; }
+    if (f.id === 'acct-f') {
+      const email = f.querySelector('#acct-email').value.trim();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { msg.textContent = t('acct_bad_email'); return; }
+      acctEmail = email;
+      const btn = f.querySelector('button'); btn.disabled = true; btn.textContent = t('acct_sending');
+      const { error } = await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: location.origin + location.pathname, shouldCreateUser: true } });
+      btn.disabled = false; btn.textContent = t('acct_send');
+      if (error) { console.warn(error); msg.textContent = t('acct_err'); return; }
+      sfx('pop');
+      msg.textContent = t('acct_sent', { email });
+      sec.querySelector('#acct-code').hidden = false;
+    } else if (f.id === 'acct-code') {
+      const token = f.querySelector('#acct-otp').value.trim();
+      if (!token || !acctEmail) return;
+      const { error } = await sb.auth.verifyOtp({ email: acctEmail, token, type: 'email' });
+      if (error) { msg.textContent = t('acct_bad_code'); return; }
+      sfx('done'); location.reload();
     }
   });
   sec.addEventListener('change', async e => {

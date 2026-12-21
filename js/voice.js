@@ -1,14 +1,18 @@
-// 说一说：录音 → 文字 → 分进四格（先给你看，勾选后才放进去）
+// 说一说：录音 → 文字 →（自动分好 或 指定放进哪一格哪一行）
+// 自动分好的结果先给你看：字可以改、位置可以换、不要的勾掉，确认后才放进去。
 import { S, getDay, mutate, toast, modal } from './core.js';
 import { t, getLang, qName, mealName, moodName } from './i18n.js';
-import { sortWithClaude, sortByKeywords, countItems } from './parse.js';
+import { sortWithClaude, sortWithApi, sortByKeywords } from './parse.js';
 import { sfx } from './sfx.js';
-import { esc, uid, nowHM, todayStr } from './util.js';
-import { byTime, MEAL_KEYS } from './model.js';
+import { esc, uid, nowHM, todayStr, lsGet, lsSet } from './util.js';
+import { byTime, MEAL_KEYS, MOODS } from './model.js';
 import { ICON } from './icons.js';
 
 let onApplied = () => {};
 export const setOnApplied = f => { onApplied = f; };
+
+const VLANGS = [['zh', '中文', 'zh', 'zh-CN'], ['en', 'English', 'en', 'en-US'], ['ms', 'Melayu', 'ms', 'ms-MY']];
+const vlang = () => lsGet('tianji.vlang', null) || (getLang() === 'en' ? 'en' : 'zh');
 
 // —— 录音来源：Claude 的听写，或者普通网址下浏览器自带的语音识别 ——
 function claudeMic(d) {
@@ -20,8 +24,8 @@ function claudeMic(d) {
         d.onPartial(({ text }) => h.partial(text)),
         d.onState(({ state, reason }) => h.state(state, reason)),
       ];
-      const withLang = !S.micNoLang;
-      d.start(withLang ? { language: getLang() === 'en' ? 'en' : 'zh' } : {}).catch(e => h.error(e?.code, withLang));
+      const code = VLANGS.find(l => l[0] === vlang())?.[2] || 'zh';
+      d.start({ language: code }).catch(e => h.error(e?.code, true));
     },
     stop() { return d.stop().catch(() => {}); },
     active: () => d.active(),
@@ -35,7 +39,7 @@ function webMic() {
   return {
     start(h) {
       rec = new SR();
-      rec.lang = getLang() === 'en' ? 'en-US' : 'zh-CN';
+      rec.lang = VLANGS.find(l => l[0] === vlang())?.[3] || 'zh-CN';
       rec.continuous = true; rec.interimResults = true;
       rec.onstart = () => { on = true; h.state('listening'); };
       rec.onresult = e => {
@@ -46,7 +50,7 @@ function webMic() {
         }
         h.partial(interim);
       };
-      rec.onerror = e => { if (e.error !== 'no-speech' && e.error !== 'aborted') h.error(e.error === 'not-allowed' ? 'not_granted' : 'upstream_error'); };
+      rec.onerror = e => { if (e.error !== 'no-speech' && e.error !== 'aborted') h.error(e.error === 'not-allowed' ? 'not_granted' : e.error === 'language-not-supported' ? 'unavailable' : 'upstream_error', true); };
       rec.onend = () => { on = false; h.partial(''); h.state('idle', 'stopped'); };
       h.state('starting');
       try { rec.start(); } catch { h.error('upstream_error'); }
@@ -56,29 +60,61 @@ function webMic() {
     dispose() { try { rec?.abort(); } catch { /* 已经停了 */ } },
   };
 }
-const getMic = () => (S.caps.dictation && !S.micDenied ? claudeMic(S.caps.dictation) : S.micDenied ? null : webMic());
+const getMic = () => (S.micDenied ? null : S.caps.dictation ? claudeMic(S.caps.dictation) : webMic());
 
-export function openVoice() {
+// —— 放到哪里：每一格的"行" ——
+const clip = (s, n = 14) => { const x = String(s || '').replace(/\s+/g, ' ').trim(); return x.length > n ? x.slice(0, n) + '…' : x; };
+function rowsFor(q, d) {
+  if (q === 'meals') return MEAL_KEYS.map(k => ({ id: k, label: mealName(k) }));
+  if (q === 'timeline') return [{ id: 'new', label: t('v_new_tl') }, ...[...d.timeline].sort(byTime).filter(x => x.text.trim()).map(x => ({ id: x.id, label: `${x.time || '—'} ${clip(x.text)}` }))];
+  if (q === 'notes') return [{ id: 'new', label: t('v_new_note') }, ...d.notes.filter(x => x.text.trim()).map(x => ({ id: x.id, label: clip(x.text) }))];
+  if (q === 'gratitude') { const g = d.gratitude.length ? d.gratitude : ['', '', '']; return g.map((v, i) => ({ id: String(i), label: v.trim() ? `${t('g_num')[i]} · ${clip(v, 10)}` : t('v_line', { i }) })); }
+  return [];
+}
+const defaultRow = (q, d) => {
+  if (q === 'meals') { const h = new Date().getHours(); return h < 11 ? 'breakfast' : h < 15 ? 'lunch' : h < 17 ? 'snack' : 'dinner'; }
+  if (q === 'gratitude') { const i = d.gratitude.findIndex(v => !v.trim()); return String(i >= 0 ? i : Math.min(d.gratitude.length, 4)); }
+  return 'new';
+};
+const joiner = (a, b) => (/[\u3400-\u9fff]/.test(a + b) ? '，' : ', ');
+
+export function openVoice(preset = {}) {
   const date = S.date;
   let mic = getMic();
   let abort = null;
+  let text = '';
+  const day0 = getDay(date);
+  let target = { q: preset.q || 'auto', row: preset.row || (preset.q ? defaultRow(preset.q, day0) : '') };
+  let tlTime = date === todayStr() ? nowHM() : '';
+
   const { el, close } = modal(`<div class="voice">
   <h3>${t('v_title')}</h3>
   <p class="vs">${t('v_sub')}</p>
   <div id="v-stage"></div>
 </div>`, { cls: 'sheet-voice', onClose: () => { mic?.stop(); mic?.dispose(); abort?.abort(); } });
   const stage = el.querySelector('#v-stage');
-  let text = '';
 
-  // —— 第一步：说 ——
+  // —— 第一步：选语言、选放哪里、说 ——
   function talk() {
+    const d = getDay(date);
+    const rows = target.q === 'auto' ? [] : rowsFor(target.q, d);
+    const direct = target.q !== 'auto';
     stage.innerHTML = `<div class="v-talk">
+  <div class="v-opts">
+    <div class="v-opt"><span class="v-ol">${t('v_lang')}</span><div class="chips" role="group" aria-label="${t('v_lang')}">${VLANGS.map(([k, n]) => `<button type="button" class="chip" data-vlang="${k}" aria-pressed="${vlang() === k}">${n}</button>`).join('')}</div></div>
+    <div class="v-opt"><span class="v-ol">${t('v_target')}</span><div class="chips" role="group" aria-label="${t('v_target')}">
+      <button type="button" class="chip" data-tq="auto" aria-pressed="${target.q === 'auto'}">${ICON.sparkle}${t('v_auto')}</button>
+      ${['meals', 'timeline', 'notes', 'gratitude'].map(q => `<button type="button" class="chip" data-tq="${q}" aria-pressed="${target.q === q}">${qName(q)}</button>`).join('')}
+    </div></div>
+    ${rows.length ? `<div class="v-opt v-rows"><span class="v-ol"></span><div class="chips" role="group">${rows.map(r => `<button type="button" class="chip sub" data-trow="${esc(r.id)}" aria-pressed="${target.row === r.id}">${esc(r.label)}</button>`).join('')}
+      ${target.q === 'timeline' && target.row === 'new' ? `<span class="tm chip-time"><span class="tmv">${tlTime || '--:--'}</span><input type="time" id="v-time" value="${tlTime}" aria-label="${t('tl_new_time')}"></span>` : ''}</div></div>` : ''}
+  </div>
   ${mic ? `<button class="mic" type="button" data-act="mic" aria-label="${t('v_start')}"><span class="ring"></span><span class="ring r2"></span>${ICON.mic}</button>
   <p class="v-state" aria-live="polite">${t('v_idle')}</p>
   <div class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>`
     : `<p class="v-kb">${ICON.mic}<span>${t('v_kb_hint')}</span></p>`}
   <div class="v-text"><textarea id="v-text" rows="4" placeholder="${t('v_ph')}" ${mic ? '' : 'data-autofocus'}>${esc(text)}</textarea><p class="v-partial" aria-live="polite"></p></div>
-  <div class="v-btns"><button class="btn ghost" type="button" data-close>${t('v_cancel')}</button><button class="btn" type="button" data-act="sort">${ICON.sparkle}${t('v_sort')}</button></div>
+  <div class="v-btns"><button class="btn ghost" type="button" data-close>${t('v_cancel')}</button><button class="btn" type="button" data-act="go">${direct ? t('v_put') : ICON.sparkle + t('v_sort')}</button></div>
 </div>`;
     const ta = stage.querySelector('#v-text');
     const part = stage.querySelector('.v-partial');
@@ -91,7 +127,7 @@ export function openVoice() {
       final(s) { ta.value = ta.value ? ta.value + s : s.trimStart(); text = ta.value; grow(); ta.scrollTop = ta.scrollHeight; },
       partial(s) { part.textContent = s; },
       state(st, reason) {
-        if (!btn) return;
+        if (!btn?.isConnected) return;
         const on = st === 'listening' || st === 'starting';
         btn.classList.toggle('on', st === 'listening');
         btn.classList.toggle('starting', st === 'starting');
@@ -99,17 +135,14 @@ export function openVoice() {
         stage.querySelector('.eq')?.classList.toggle('on', st === 'listening');
         stateEl.textContent = st === 'listening' ? t('v_listening') : st === 'starting' ? t('v_starting') : st === 'finishing' ? '…' : t('v_idle');
         if (st === 'idle' && (reason === 'stopped' || reason === 'viewer_stopped')) sfx('micOff');
-        if (st === 'idle' && reason && reason !== 'stopped' && reason !== 'viewer_stopped' && reason !== 'hidden') h.error(reason);
+        if (st === 'idle' && reason && !['stopped', 'viewer_stopped', 'hidden'].includes(reason)) h.error(reason);
       },
       error(code, withLang) {
         if (!code || code === 'stopped' || code === 'dismissed') return;
         if (code === h.lastCode && Date.now() - h.lastAt < 1500) return;   // 同一个错误，状态和 start() 会各报一次
         h.lastCode = code; h.lastAt = Date.now();
         if (code === 'not_granted') { S.micDenied = true; toast(t('v_mic_denied'), { ms: 5000 }); mic?.dispose(); mic = null; talk(); return; }
-        if (code === 'unavailable') {
-          if (withLang) { S.micNoLang = true; toast(t('v_mic_fail')); return; }
-          S.micDenied = true; mic?.dispose(); mic = null; talk(); return;
-        }
+        if (code === 'unavailable') { toast(withLang ? t('v_lang_unavail') : t('v_mic_fail'), { ms: 5000 }); return; }
         toast(code === 'rate_limited' ? t('v_mic_busy') : t('v_mic_fail'));
       },
     };
@@ -118,80 +151,142 @@ export function openVoice() {
       sfx('micOn');
       mic.start(h);   // 必须直接在点击里开始，不能先 await
     });
-    stage.querySelector('[data-act="sort"]').addEventListener('click', () => sortIt(ta.value.trim()));
+    stage.querySelector('.v-opts').addEventListener('click', async e => {
+      const b = e.target.closest('button');
+      if (!b) return;
+      if (b.dataset.vlang) {
+        lsSet('tianji.vlang', b.dataset.vlang); sfx('tap');
+        stage.querySelectorAll('[data-vlang]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+        if (mic?.active()) { await mic.stop(); }
+        return;
+      }
+      if (b.dataset.tq) {
+        sfx('tap');
+        target = { q: b.dataset.tq, row: b.dataset.tq === 'auto' ? '' : (target.q === b.dataset.tq ? target.row : defaultRow(b.dataset.tq, getDay(date))) };
+        text = ta.value; talk(); return;
+      }
+      if (b.dataset.trow != null) { sfx('tap'); target.row = b.dataset.trow; text = ta.value; talk(); }
+    });
+    stage.querySelector('#v-time')?.addEventListener('input', e => { tlTime = e.target.value; e.target.previousElementSibling.textContent = tlTime || '--:--'; });
+    stage.querySelector('#v-time')?.addEventListener('click', e => { try { e.target.showPicker(); } catch { /* 不让弹也没关系 */ } });
+    stage.querySelector('[data-act="go"]').addEventListener('click', async () => {
+      if (mic?.active()) await mic.stop();
+      const raw = ta.value.trim();
+      text = raw;
+      if (!raw) { toast(t('v_empty')); ta.focus(); return; }
+      if (direct) putDirect(raw); else sortIt(raw);
+    });
   }
 
-  // —— 第二步：整理 ——
-  async function sortIt(raw) {
-    if (!raw) { toast(t('v_empty')); stage.querySelector('#v-text')?.focus(); return; }
-    text = raw;
-    if (mic?.active()) await mic.stop();
-    text = stage.querySelector('#v-text')?.value.trim() || raw;
-    stage.innerHTML = `<div class="v-sorting" aria-live="polite"><div class="sk"><i></i><i></i><i></i><i></i></div><p>${ICON.sparkle}${t('v_sorting')}</p><button class="btn ghost sm" type="button" data-act="stop">${t('v_stop_sort')}</button></div>`;
-    let res, note = '';
-    if (S.caps.sample) {
-      abort = new AbortController();
-      stage.querySelector('[data-act="stop"]').onclick = () => abort.abort();
-      try {
-        res = await sortWithClaude(S.caps.sample, text, { date, now: nowHM(), lang: getLang(), signal: abort.signal });
-      } catch (e) {
-        if (e?.code === 'cancelled') { talk(); return; }
-        console.warn('Claude 整理失败', e);
-        if (e?.code === 'not_granted' || e?.code === 'sampling_disabled') { S.caps.sample = null; note = t('v_ai_denied'); }
-        else note = e?.code === 'rate_limited' ? t('v_ai_limit') : t('v_ai_fail');
-        res = sortByKeywords(text);
+  // —— 指定位置：直接放进去 ——
+  function putDirect(raw) {
+    const q = target.q, row = target.row;
+    const stamp = date === todayStr() ? nowHM() : '';
+    let where = qName(q);
+    mutate(date, d => {
+      if (q === 'meals') {
+        const m = d.meals[row]; m.text = m.text.trim() ? m.text.trim() + joiner(m.text, raw) + raw : raw; where = mealName(row);
+      } else if (q === 'timeline') {
+        if (row === 'new') d.timeline.push({ id: uid(), time: tlTime, text: raw });
+        else { const it = d.timeline.find(x => x.id === row); if (it) it.text = it.text.trim() ? it.text.trim() + joiner(it.text, raw) + raw : raw; else d.timeline.push({ id: uid(), time: tlTime, text: raw }); }
+        d.timeline.sort(byTime);
+      } else if (q === 'notes') {
+        if (row === 'new') d.notes.unshift({ id: uid(), time: stamp, text: raw });
+        else { const it = d.notes.find(x => x.id === row); if (it) it.text = it.text.trim() ? it.text.trim() + '\n' + raw : raw; else d.notes.unshift({ id: uid(), time: stamp, text: raw }); }
+      } else if (q === 'gratitude') {
+        const i = Math.max(0, Math.min(4, +row || 0));
+        while (d.gratitude.length <= i) d.gratitude.push('');
+        d.gratitude[i] = d.gratitude[i].trim() ? d.gratitude[i].trim() + joiner(d.gratitude[i], raw) + raw : raw;
+        where = `${qName(q)} · ${t('v_line', { i })}`;
       }
-    } else {
-      await new Promise(r => setTimeout(r, 450));
-      res = sortByKeywords(text);
-      note = t('v_simple');
+    });
+    close();
+    sfx('done');
+    toast(t('v_put_done', { where }));
+    onApplied([q]);
+  }
+
+  // —— 自动分好 ——
+  async function sortIt(raw) {
+    stage.innerHTML = `<div class="v-sorting" aria-live="polite"><div class="sk"><i></i><i></i><i></i><i></i></div><p>${ICON.sparkle}${t('v_sorting')}</p><button class="btn ghost sm" type="button" data-act="stop">${t('v_stop_sort')}</button></div>`;
+    abort = new AbortController();
+    stage.querySelector('[data-act="stop"]').onclick = () => abort.abort();
+    const ctx = { date, now: nowHM(), lang: getLang(), signal: abort.signal };
+    const key = !globalThis.claude && lsGet('tianji.akey', '');
+    let res, note = '';
+    try {
+      if (S.caps.sample) res = await sortWithClaude(S.caps.sample, raw, ctx);
+      else if (key) res = await sortWithApi(key, raw, ctx);
+      else { await new Promise(r => setTimeout(r, 450)); res = sortByKeywords(raw); note = t('v_simple'); }
+    } catch (e) {
+      if (e?.code === 'cancelled' || abort.signal.aborted) { talk(); return; }
+      console.warn('整理失败', e);
+      if (e?.code === 'not_granted' || e?.code === 'sampling_disabled') { S.caps.sample = null; note = t('v_ai_denied'); }
+      else if (e?.code === 'bad_key') note = t('ai_bad_key');
+      else note = e?.code === 'rate_limited' ? t('v_ai_limit') : t('v_ai_fail');
+      res = sortByKeywords(raw);
     }
     if (!el.isConnected) return;
     results(res, note);
   }
 
-  // —— 第三步：勾选，放进去 ——
+  // —— 结果：可以改字、改时间、改放的位置 ——
+  const DESTS = () => [...MEAL_KEYS.map(k => ['meal:' + k, `${qName('meals')} · ${mealName(k)}`]), ['timeline', qName('timeline')], ['notes', qName('notes')], ['gratitude', qName('gratitude')]];
   function results(res, note) {
     const items = [];
-    if (res.mood) items.push({ k: 'mood', group: 'mood', label: '', text: moodName(res.mood) });
-    for (const m of MEAL_KEYS) if (res.meals[m]) items.push({ k: 'meal:' + m, group: 'meals', label: mealName(m), text: res.meals[m] });
-    res.timeline.forEach((x, i) => items.push({ k: 'tl:' + i, group: 'timeline', label: x.time || '—', text: x.text }));
-    res.notes.forEach((x, i) => items.push({ k: 'note:' + i, group: 'notes', text: x }));
-    res.gratitude.forEach((x, i) => items.push({ k: 'g:' + i, group: 'gratitude', text: x }));
-    if (!items.length) {
+    for (const k of MEAL_KEYS) if (res.meals[k]) items.push({ dest: 'meal:' + k, text: res.meals[k] });
+    res.timeline.forEach(x => items.push({ dest: 'timeline', time: x.time, text: x.text }));
+    res.notes.forEach(x => items.push({ dest: 'notes', text: x }));
+    res.gratitude.forEach(x => items.push({ dest: 'gratitude', text: x }));
+    if (!items.length && !res.mood) {
       stage.innerHTML = `<div class="v-empty"><p>${t('v_nothing')}</p><div class="v-btns"><button class="btn" type="button" data-act="back">${t('v_back')}</button></div></div>`;
       stage.querySelector('[data-act="back"]').onclick = talk;
       return;
     }
-    const groups = ['mood', 'meals', 'timeline', 'notes', 'gratitude'];
-    let n = 0;
+    const opts = sel => DESTS().map(([v, n]) => `<option value="${v}" ${v === sel ? 'selected' : ''}>${esc(n)}</option>`).join('');
     stage.innerHTML = `<div class="v-res">
   ${note ? `<p class="v-note">${esc(note)}</p>` : ''}
-  <p class="v-rh">${t('v_result')}</p>
-  ${groups.map(g => {
-    const its = items.filter(x => x.group === g);
-    if (!its.length) return '';
-    return `<section class="vg"><h4>${g === 'mood' ? t('v_mood') : qName(g)}</h4>${its.map(x => `<label class="vi" style="--i:${n++}"><input type="checkbox" checked data-k="${x.k}"><span class="ck" aria-hidden="true"></span>${x.label ? `<span class="vk">${esc(x.label)}</span>` : ''}<span class="vt">${esc(x.text)}</span></label>`).join('')}</section>`;
-  }).join('')}
+  <p class="v-rh">${t('v_res_hint')}</p>
+  ${res.mood ? `<div class="vr weather" style="--i:0"><label class="vchk"><input type="checkbox" checked data-k="mood"><span class="ck" aria-hidden="true"></span><span class="vh">${t('v_mood')}</span></label><span class="vlab">${t('v_mood')}</span><select class="vsel" id="v-weather" aria-label="${t('v_mood')}">${MOODS.map(m => `<option value="${m}" ${m === res.mood ? 'selected' : ''}>${moodName(m)}</option>`).join('')}</select></div>` : ''}
+  ${items.map((x, i) => `<div class="vr ${x.dest === 'timeline' ? 'is-tl' : ''}" style="--i:${i + 1}" data-i="${i}">
+    <label class="vchk"><input type="checkbox" checked><span class="ck" aria-hidden="true"></span><span class="vh">${esc(x.text)}</span></label>
+    <select class="vdest" aria-label="${t('v_dest')}">${opts(x.dest)}</select>
+    <span class="tm vtime"><span class="tmv">${esc(x.time || '--:--')}</span><input type="time" value="${esc(x.time || '')}" aria-label="${t('tl_time')}"></span>
+    <textarea class="vtext" rows="1" aria-label="${t('v_dest')}">${esc(x.text)}</textarea>
+  </div>`).join('')}
   <label class="vi raw"><input type="checkbox" data-k="raw"><span class="ck" aria-hidden="true"></span><span class="vt">${t('v_keep_raw')}</span></label>
   <div class="v-btns"><button class="btn ghost" type="button" data-act="back">${t('v_back')}</button><button class="btn" type="button" data-act="apply"></button></div>
 </div>`;
+    const grow = ta => { ta.style.height = 'auto'; ta.style.height = ta.scrollHeight + 2 + 'px'; };
+    stage.querySelectorAll('.vtext').forEach(grow);
     const applyBtn = stage.querySelector('[data-act="apply"]');
     const refresh = () => {
-      const c = stage.querySelectorAll('.vi:not(.raw) input:checked').length;
+      const c = [...stage.querySelectorAll('.vr input[type=checkbox]')].filter(x => x.checked).length;
       applyBtn.textContent = t('v_apply', { n: c });
       applyBtn.disabled = !c && !stage.querySelector('[data-k="raw"]').checked;
+      stage.querySelectorAll('.vr[data-i]').forEach(r => r.classList.toggle('off', !r.querySelector('input[type=checkbox]').checked));
     };
     refresh();
-    stage.addEventListener('change', () => { sfx('tap'); refresh(); });
+    stage.addEventListener('input', e => {
+      if (e.target.matches('.vtext')) grow(e.target);
+      if (e.target.matches('.vtime input')) e.target.previousElementSibling.textContent = e.target.value || '--:--';
+    });
+    stage.addEventListener('change', e => {
+      if (e.target.matches('.vdest')) { e.target.closest('.vr').classList.toggle('is-tl', e.target.value === 'timeline'); sfx('tap'); }
+      if (e.target.matches('input[type=checkbox]')) { sfx('tap'); refresh(); }
+    });
+    stage.addEventListener('click', e => { if (e.target.matches('.vtime input')) { try { e.target.showPicker(); } catch { /* 不让弹 */ } } });
     stage.querySelector('[data-act="back"]').onclick = talk;
     applyBtn.onclick = () => {
-      const on = new Set([...stage.querySelectorAll('input:checked')].map(i => i.dataset.k));
-      const changed = apply(date, res, on, text);
+      const picked = [...stage.querySelectorAll('.vr[data-i]')].filter(r => r.querySelector('input[type=checkbox]').checked).map(r => ({
+        dest: r.querySelector('.vdest').value, time: r.querySelector('.vtime input').value, text: r.querySelector('.vtext').value.trim(),
+      })).filter(x => x.text);
+      const weather = stage.querySelector('[data-k="mood"]')?.checked ? stage.querySelector('#v-weather').value : '';
+      const raw = stage.querySelector('[data-k="raw"]').checked;
+      const changed = apply(date, picked, weather, raw ? text : '');
       close();
       sfx('done');
-      const count = [...on].filter(k => k !== 'raw').length;
-      toast(t('v_done', { n: count + (on.has('raw') ? 1 : 0) }));
+      toast(t('v_done', { n: picked.length + (weather ? 1 : 0) + (raw ? 1 : 0) }));
       onApplied(changed);
     };
   }
@@ -199,33 +294,30 @@ export function openVoice() {
   talk();
 }
 
-function apply(date, res, on, raw) {
+function apply(date, picked, weather, raw) {
   const changed = new Set();
   const stamp = date === todayStr() ? nowHM() : '';
   mutate(date, d => {
-    if (on.has('mood') && res.mood) { d.mood = res.mood; changed.add('mood'); }
-    for (const m of MEAL_KEYS) {
-      if (!on.has('meal:' + m) || !res.meals[m]) continue;
-      const cur = d.meals[m].text.trim();
-      d.meals[m].text = cur ? `${cur}；${res.meals[m]}` : res.meals[m];
-      changed.add('meals');
+    if (weather) { d.mood = weather; changed.add('mood'); }
+    const notes = [];
+    for (const x of picked) {
+      if (x.dest.startsWith('meal:')) {
+        const m = d.meals[x.dest.slice(5)];
+        m.text = m.text.trim() ? m.text.trim() + joiner(m.text, x.text) + x.text : x.text;
+        changed.add('meals');
+      } else if (x.dest === 'timeline') { d.timeline.push({ id: uid(), time: x.time, text: x.text }); changed.add('timeline'); }
+      else if (x.dest === 'notes') notes.push(x.text);
+      else if (x.dest === 'gratitude') {
+        const empty = d.gratitude.findIndex(v => !v.trim());
+        if (empty >= 0) d.gratitude[empty] = x.text;
+        else if (d.gratitude.length < 5) d.gratitude.push(x.text);
+        else d.gratitude[4] = d.gratitude[4] + joiner(d.gratitude[4], x.text) + x.text;
+        changed.add('gratitude');
+      }
     }
-    res.timeline.forEach((x, i) => { if (on.has('tl:' + i)) { d.timeline.push({ id: uid(), time: x.time, text: x.text }); changed.add('timeline'); } });
     d.timeline.sort(byTime);
-    const notes = res.notes.filter((_, i) => on.has('note:' + i));
-    if (on.has('raw')) notes.push(raw);
-    for (const x of notes.reverse()) { d.notes.unshift({ id: uid(), time: stamp, text: x }); changed.add('notes'); }
-    const gs = res.gratitude.filter((_, i) => on.has('g:' + i));
-    for (const g of gs) {
-      const empty = d.gratitude.findIndex(v => !v.trim());
-      if (empty >= 0) d.gratitude[empty] = g;
-      else if (d.gratitude.length < 5) d.gratitude.push(g);
-      else d.gratitude[4] = `${d.gratitude[4]}；${g}`;
-      changed.add('gratitude');
-    }
+    if (raw) notes.push(raw);
+    for (const n of notes.reverse()) { d.notes.unshift({ id: uid(), time: stamp, text: n }); changed.add('notes'); }
   });
   return [...changed];
 }
-
-export const voiceSupported = () => true;   // 就算不能录音，也能打字或用键盘麦克风，再让它分
-export { countItems };

@@ -10,6 +10,35 @@
 
 四格都写了，页面中间就会"盖章"。
 
+## v3 新增
+
+- **开场动画**：打开时，田记的印章盖在中间，几行字介绍田记，然后一起往上飘走，进入日记（点一下可以跳过）。
+- **天气**：原来的"心情"改成"天气"，加了"热"和"霾"。
+- **一键音效**：右上角的喇叭，点一下开、再点一下关。
+- **整句都看得到**：时间轴、感恩的字太长会自动换行。
+- **说一说 升级**：
+  - 可以选听中文、English 或 Melayu。
+  - 可以指定放进哪一格、哪一行：比如直接说进「午餐」、时间轴的「新的一条」或已有的某一条、感恩的「第二行」。每一格标题旁的麦克风会直接打开那一格。
+  - 自动分好后，每一条的字都能改、时间能改、放的位置能换，不要的勾掉。
+  - Claude 整理会处理中英马混着说的话，也会修正明显听错的食物名（例如"拿西安"→ nasi lemak），提到天气会自动选好。
+  - GitHub 版可以在设置里填自己的 Anthropic API key，让"说一说"也用 Claude 整理；不填就用关键词分法（这次也改聪明了：会看"早上/中午/晚上"判断是哪一餐，也认马来文）。
+- **登录同步（GitHub 版）**：用邮箱登录，手机和电脑写的日记合在一起。本机先存一份，断网也能写，有网自动补传。需要先开通一次，见下面"开通登录同步"。
+
+## 开通登录同步（只要做一次，大约 5 分钟）
+
+1. 打开 https://supabase.com → **Start your project**，用 GitHub 账号登录。
+2. **New project**：名字填 `tianji`，Region 选 **Southeast Asia (Singapore)**，数据库密码自己设一个并记下来 → **Create new project**，等一两分钟。
+3. 左边 **SQL Editor** → **New query** → 把这个仓库里 `supabase/setup.sql` 的内容整段贴进去 → **Run**，看到 Success 就好。
+4. 左边 **Authentication** → **URL Configuration**：
+   - Site URL 填 `https://jiapern-tan.github.io/tian-ji-the-diary/`
+   - Redirect URLs 也加同一个网址 → **Save**。
+5. 左边 **Project Settings** → **API**（新版叫 **API Keys** / **Data API**）：复制 **Project URL** 和 **anon public key**（新项目叫 **publishable key**）。
+6. 把这两个值填进 `js/config.js`（在 GitHub 网页上点那个文件 → 铅笔图标 → 填好 → Commit），或者直接发给 Claude 帮你填。一两分钟后网站的设置里就会出现「登录同步」。
+7. （可选）**Authentication → Email Templates → Magic Link** 里加上 `{{ .Token }}`，登录邮件就会带 6 位数字。在已经装到手机的 app 里，直接输入数字登录会比点链接方便。
+
+> 这两个值本来就是公开的，不用保密。每个人只能读写自己的日记，靠的是 `setup.sql` 里的权限规则。
+> 开放给别人用时要知道：日记存在这个 Supabase 项目里，项目主人从后台在技术上看得到数据库内容。
+
 ## v2 新增
 
 - **中文 / English**：右上角一键切换，设置里也有。
@@ -70,5 +99,11 @@ js/review.js    「回顾」月历、印谱、按格回顾、感恩罐、设置
 js/streak.js    连续天数、留白卡、里程碑
 js/seal.js      印章 SVG
 js/store.js     存储（云端 / 本地）
-js/core.js      状态、保存队列、提示条、备份
+js/core.js      状态、保存队列、提示条、弹窗、动画小工具、备份
+js/voice.js     说一说：录音、选语言、指定格子、整理结果
+js/parse.js     整理：Claude / 自己的 API key / 关键词分法
+js/i18n.js      中文 / English
+js/sfx.js       音效（当场合成）
+js/config.js    同步服务器设置（Supabase）
+supabase/setup.sql  同步要用的数据库设置
 ```

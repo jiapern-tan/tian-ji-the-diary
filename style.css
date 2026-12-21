@@ -489,3 +489,112 @@ html[data-dir=prev]::view-transition-new(view){animation-name:vt-in-l}
 a.btn{text-decoration:none}
 /* 数字用普通写法（Cormorant 默认的旧式数字里 1 像 I） */
 .hero-n b,.stats b,.streak b,.c,.tmv,.rtl time,.vk,.slip time,.rsum b,.mnav span,.cal-w span{font-variant-numeric:lining-nums tabular-nums}
+
+/* ———————— v3 ———————— */
+/* 开场 */
+#splash{position:fixed;inset:0;z-index:100;display:grid;place-items:center;padding:24px;background:var(--paper);text-align:center;cursor:pointer;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .4 0 0 0 0 .32 0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+#splash .en{display:none}
+html:lang(en) #splash .zh{display:none}
+html:lang(en) #splash .en{display:inline}
+.sp-in{display:grid;justify-items:center}
+.sp-seal{width:92px;height:92px;margin-bottom:22px;animation:sp-stamp .75s .2s cubic-bezier(.2,1.5,.45,1) both}
+.sp-seal svg{width:100%;height:100%;transform:rotate(-5deg);filter:drop-shadow(0 6px 14px color-mix(in srgb,var(--seal) 30%,transparent))}
+@keyframes sp-stamp{0%{opacity:0;transform:scale(2.4) rotate(-16deg)}60%{opacity:1}100%{transform:none}}
+.sp-title{margin:0;font:900 clamp(46px,13vw,72px)/1 var(--serif);letter-spacing:.32em;padding-left:.32em;animation:sp-rise .8s .6s cubic-bezier(.2,.8,.2,1) both}
+.sp-sub{margin:10px 0 28px;font:italic 500 20px/1 var(--latin);color:var(--ink3);animation:sp-rise .7s .85s both}
+html:lang(en) .sp-sub{font-style:italic}
+.sp-l{margin:5px 0;font-size:18px;line-height:1.6;color:var(--ink2);animation:sp-rise .7s both}
+.sp-l:nth-of-type(3){animation-delay:1.15s}.sp-l:nth-of-type(4){animation-delay:1.35s}.sp-l:nth-of-type(5){animation-delay:1.55s}
+@keyframes sp-rise{from{opacity:0;transform:translateY(16px)}}
+#splash.leave{pointer-events:none;animation:sp-lift .85s .4s cubic-bezier(.7,0,.25,1) both}
+#splash.leave .sp-seal{animation:sp-float .7s 0s cubic-bezier(.5,0,.5,1) both}
+#splash.leave .sp-title{animation:sp-float .7s .06s cubic-bezier(.5,0,.5,1) both}
+#splash.leave .sp-sub{animation:sp-float .7s .12s cubic-bezier(.5,0,.5,1) both}
+#splash.leave .sp-l{animation:sp-float .7s cubic-bezier(.5,0,.5,1) both}
+#splash.leave .sp-l:nth-of-type(3){animation-delay:.16s}#splash.leave .sp-l:nth-of-type(4){animation-delay:.2s}#splash.leave .sp-l:nth-of-type(5){animation-delay:.24s}
+@keyframes sp-float{to{opacity:0;transform:translateY(-70px)}}
+@keyframes sp-lift{to{transform:translateY(-100%);opacity:.6}}
+
+/* 顶栏音效按钮；窄屏只留印章标志 */
+.snd{flex:none;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;color:var(--ink2);box-shadow:inset 0 0 0 1px var(--line)}
+.snd.off{color:var(--ink3)}
+.snd:hover{color:var(--ink)}
+@media (max-width:440px){.logo-tx{display:none}.tabs a{padding:13px 9px}.bar{gap:7px}}
+
+/* 每一格标题旁的麦克风 */
+.qmic{margin-left:auto;width:36px;height:36px;flex:none;border-radius:50%;display:grid;place-items:center;color:var(--seal);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--seal) 35%,transparent)}
+.qmic svg{width:18px;height:18px}
+.qmic:hover{background:color-mix(in srgb,var(--seal) 8%,transparent)}
+.qmic:active{transform:scale(.92)}
+
+/* 时间轴、感恩：整句都看得到 */
+.tl li{align-items:start}
+.tl li .tm,.tl-add .tm{align-self:start}
+.tl li .dot{margin-top:17px}
+.tl-text,#tl-new-text{width:100%;border:0;background:transparent;outline:none;resize:none;overflow:hidden;padding:9px 6px;line-height:1.6;font-size:17px;min-height:42px}
+.tl-text:focus,#tl-new-text:focus{box-shadow:inset 0 -1px 0 var(--indigo)}
+.tl-add{align-items:start}
+.tl-add .dot{margin-top:17px}
+.tl-add .btn{margin-top:2px}
+.tl li .icon-btn{margin-top:3px}
+.g-list li{align-items:start}
+.g-list span{padding-top:15px}
+textarea.g-item{overflow:hidden;line-height:1.6;min-height:46px}
+
+/* 说一说：语言、放到哪里 */
+.v-opts{width:100%;display:grid;gap:8px;margin-bottom:6px}
+.v-opt{display:grid;grid-template-columns:2.6em minmax(0,1fr);align-items:center;gap:8px}
+html:lang(en) .v-opt{grid-template-columns:3.6em minmax(0,1fr)}
+.v-ol{font:600 13px/1.2 var(--serif);color:var(--ink3);letter-spacing:.06em}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{display:inline-flex;align-items:center;gap:5px;min-height:34px;padding:0 12px;border-radius:999px;font-size:14px;color:var(--ink2);box-shadow:inset 0 0 0 1px var(--line);transition:background .2s,color .2s,transform .15s}
+.chip svg{width:15px;height:15px}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--paper);box-shadow:none}
+.chip.sub{min-height:30px;font-size:13px;padding:0 10px}
+.chip.sub[aria-pressed=true]{background:var(--seal);color:var(--sealtx)}
+.chip:active{transform:scale(.94)}
+.chip-time{display:inline-flex;align-items:center;min-height:30px;padding:0 10px;border-radius:999px;box-shadow:inset 0 0 0 1px var(--seal)}
+.chip-time .tmv{min-height:30px;font-size:16px;color:var(--seal)}
+.v-rows{animation:rise .3s both}
+
+/* 说一说：结果，每一条都能改 */
+.vr{display:grid;grid-template-columns:26px minmax(0,auto) auto minmax(0,1fr);align-items:start;gap:4px 8px;padding:10px 2px;border-bottom:1px dashed var(--line);animation:rise .35s both;animation-delay:calc(var(--i,0) * 45ms)}
+.vchk{position:relative;display:grid;place-items:center;height:36px;cursor:pointer}
+.vchk input{position:absolute;opacity:0;pointer-events:none}
+.vchk input:checked+.ck{background:var(--seal);box-shadow:none;animation:dot-pop .3s cubic-bezier(.2,1.8,.4,1)}
+.vchk input:checked+.ck::after{content:"";position:absolute;left:7px;top:3px;width:5px;height:10px;border:solid var(--sealtx);border-width:0 2px 2px 0;transform:rotate(45deg)}
+.vchk input:focus-visible+.ck{outline:2px solid var(--indigo);outline-offset:2px}
+.vdest,.vsel{min-height:36px;max-width:100%;padding:0 10px;border-radius:999px;border:0;box-shadow:inset 0 0 0 1px var(--line);background:var(--card);font:600 13px/1 var(--serif);color:var(--indigo)}
+.vlab{align-self:center;font:600 13px var(--serif);color:var(--ink3)}
+.vr.weather{grid-template-columns:26px auto minmax(0,1fr);align-items:center}
+.vtime{display:none;min-height:36px}
+.vr.is-tl .vtime{display:block}
+.vtime .tmv{min-height:36px;font-size:17px}
+.vtext{grid-column:4;width:100%;min-height:36px;padding:6px 10px;border-radius:6px;background:var(--card);box-shadow:inset 0 0 0 1px var(--line);line-height:1.6;font-size:16px;overflow:hidden}
+.vtext:focus{box-shadow:inset 0 0 0 1px var(--indigo)}
+.vr.off .vtext,.vr.off .vdest{opacity:.4}
+.vr:not(.is-tl) .vtime{display:none}
+@media (max-width:560px){
+  .vr{grid-template-columns:26px auto auto minmax(0,1fr)}
+  .vtext{grid-column:1/-1}
+}
+
+/* 设置：登录、API key */
+.acct-f{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;max-width:520px}
+.acct-f input{flex:1 1 200px;min-height:44px;padding:0 14px;border-radius:999px;border:0;box-shadow:inset 0 0 0 1px var(--line);background:var(--card);font-size:16px}
+.acct-f input:focus{outline:none;box-shadow:inset 0 0 0 1px var(--indigo)}
+.acct-msg{margin:8px 0 0;font-size:14px;color:var(--indigo)}
+.acct-msg:empty{display:none}
+.sync-st{margin:6px 0 0!important;font-size:13px!important;color:var(--ink3)!important}
+.sync-st[data-s=ok]::before{content:"● ";color:#4f8a5b}
+.sync-st[data-s=syncing]::before{content:"● ";color:var(--indigo)}
+.sync-st[data-s=offline]::before{content:"● ";color:var(--seal)}
+.ok-tag{display:inline-block;margin-left:8px;padding:2px 8px;border-radius:999px;font:600 12px/1.4 var(--serif);color:var(--sealtx);background:var(--seal);vertical-align:2px}
+#splash .sp-sub .zh{font:500 17px/1 var(--kai);letter-spacing:.3em;font-style:normal}
+.v-text textarea:focus-visible,.vtext:focus-visible,.acct-f input:focus-visible,.note-add textarea:focus-visible,.vdest:focus-visible,.vsel:focus-visible{outline:none}
+.sync-bar{display:flex;align-items:center;gap:8px;margin:2px 16px 8px;padding:6px 6px 6px 14px;border-radius:999px;font-size:14px;color:var(--ink2);box-shadow:inset 0 0 0 1px var(--line);animation:rise .4s .3s both}
+.sync-bar span{flex:1}
+.sync-bar .link{min-height:32px;font-weight:600}
+.sync-bar .icon-btn{width:32px;height:32px}
+@media (min-width:900px){.sync-bar{margin:10px 0 0;max-width:560px}}

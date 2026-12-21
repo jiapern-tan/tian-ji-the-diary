@@ -2,7 +2,7 @@
 
 export const QUADS = ['meals', 'timeline', 'notes', 'gratitude'];
 export const MEAL_KEYS = ['breakfast', 'lunch', 'dinner', 'snack'];
-export const MOODS = ['晴', '多云', '阴', '雨', '雷雨', '雪', '雾', '彩虹'];
+export const MOODS = ['晴', '多云', '阴', '雨', '雷雨', '热', '霾', '雾', '雪', '彩虹'];   // 天气（字段名沿用 mood）
 
 export function emptyDay(date) {
   return {

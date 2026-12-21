@@ -8,6 +8,8 @@ import { DAILY_SEAL } from './streak.js';
 import { ICON } from './icons.js';
 import { sfx } from './sfx.js';
 import { openVoice, setOnApplied } from './voice.js';
+import { syncConfigured } from './store.js';
+import { lsGet, lsSet } from './util.js';
 
 let root = null;
 const desktop = () => matchMedia('(min-width: 900px)').matches;
@@ -30,8 +32,8 @@ const BODY = {
     const items = [...d.timeline].sort(byTime);
     const isToday = d.date === todayStr();
     return `${items.length ? '' : `<p class="empty">${t('tl_empty')}</p>`}
-<ol class="tl">${items.map(x => `<li data-id="${esc(x.id)}"><span class="tm"><span class="tmv">${esc(x.time || '--:--')}</span><input type="time" class="tl-time" value="${esc(x.time)}" aria-label="${t('tl_time')}"></span><i class="dot"></i><input class="tl-text" value="${esc(x.text)}" aria-label="${t('tl_what')}" enterkeyhint="done"><button class="icon-btn sm" type="button" data-act="tl-del" aria-label="${t('tl_del')}">${ICON.x}</button></li>`).join('')}</ol>
-<form class="tl-add" id="tl-add"><span class="tm"><span class="tmv">${isToday ? nowHM() : '--:--'}</span><input type="time" id="tl-new-time" value="${isToday ? nowHM() : ''}" aria-label="${t('tl_new_time')}"></span><i class="dot hollow"></i><input id="tl-new-text" placeholder="${t('tl_ph')}" autocomplete="off" enterkeyhint="done"><button class="btn sm" type="submit">${t('tl_add')}</button></form>`;
+<ol class="tl">${items.map(x => `<li data-id="${esc(x.id)}"><span class="tm"><span class="tmv">${esc(x.time || '--:--')}</span><input type="time" class="tl-time" value="${esc(x.time)}" aria-label="${t('tl_time')}"></span><i class="dot"></i><textarea class="tl-text" rows="1" aria-label="${t('tl_what')}" enterkeyhint="done">${esc(x.text)}</textarea><button class="icon-btn sm" type="button" data-act="tl-del" aria-label="${t('tl_del')}">${ICON.x}</button></li>`).join('')}</ol>
+<form class="tl-add" id="tl-add"><span class="tm"><span class="tmv">${isToday ? nowHM() : '--:--'}</span><input type="time" id="tl-new-time" value="${isToday ? nowHM() : ''}" aria-label="${t('tl_new_time')}"></span><i class="dot hollow"></i><textarea id="tl-new-text" rows="1" placeholder="${t('tl_ph')}" autocomplete="off" enterkeyhint="done"></textarea><button class="btn sm" type="submit">${t('tl_add')}</button></form>`;
   },
   notes(d) {
     return `<form class="note-add" id="note-add"><textarea id="note-new" rows="3" placeholder="${t('notes_ph')}"></textarea><div class="row"><span class="hint">${t('notes_hint')}</span><button class="btn sm" type="submit">${t('notes_add')}</button></div></form>
@@ -41,7 +43,7 @@ const BODY = {
     const g = d.gratitude.length ? d.gratitude : ['', '', ''];
     const ph = t('g_ph'), num = t('g_num');
     return `<p class="g-lead">${t('g_lead')}</p>
-<ol class="g-list">${g.map((v, i) => `<li><span>${num[i]}</span><input class="g-item" data-i="${i}" value="${esc(v)}" placeholder="${ph[i] || ''}" enterkeyhint="next" aria-label="${t('g_aria', { i })}"></li>`).join('')}</ol>
+<ol class="g-list">${g.map((v, i) => `<li><span>${num[i]}</span><textarea class="g-item" rows="1" data-i="${i}" placeholder="${ph[i] || ''}" enterkeyhint="next" aria-label="${t('g_aria', { i })}">${esc(v)}</textarea></li>`).join('')}</ol>
 ${g.length < 5 ? `<button class="link" type="button" data-act="g-more">${ICON.plus}${t('g_more')}</button>` : ''}
 <p class="g-foot">${t('g_foot')}</p>`;
   },
@@ -62,9 +64,10 @@ ${S.readonly ? `<p class="ro-note">${t('readonly')}</p>` : ''}
   <div class="moods" role="group" aria-label="${t('mood_aria')}"><span class="ml">${t('mood')}</span>${MOODS.map(m => `<button type="button" data-mood="${m}" aria-pressed="${d.mood === m}">${moodName(m)}</button>`).join('')}</div>
   <button class="voice-btn" type="button" data-act="voice" aria-label="${t('voice_aria')}">${ICON.mic}<span>${t('voice_btn')}</span></button>
 </div>
+${S.store?.kind === 'local' && syncConfigured() && !lsGet('tianji.nosyncbar', false) ? `<div class="sync-bar" id="sync-bar"><span>${t('sync_bar')}</span><button class="link" type="button" data-act="go-sync">${t('sync_bar_go')}</button><button class="icon-btn" type="button" data-act="sync-x" aria-label="${t('sync_bar_x')}">${ICON.x}</button></div>` : ''}
 <div class="nudge" id="nudge" hidden></div>
 <div class="quads" id="quads">
-${QUADS.map((q, i) => `<article class="quad q-${q}" data-q="${q}" data-qi="${i}" style="--i:${i}" aria-label="${qName(q)}"><header class="qh">${ICON[q]}<h2>${qName(q)}</h2><em>${qSub(q)}</em></header><div class="qbody">${BODY[q](d)}</div></article>`).join('')}
+${QUADS.map((q, i) => `<article class="quad q-${q}" data-q="${q}" data-qi="${i}" style="--i:${i}" aria-label="${qName(q)}"><header class="qh">${ICON[q]}<h2>${qName(q)}</h2><em>${qSub(q)}</em><button class="qmic" type="button" data-act="voice" data-q="${q}" aria-label="${t('qmic', { name: qName(q) })}" title="${t('qmic', { name: qName(q) })}">${ICON.mic}</button></header><div class="qbody">${BODY[q](d)}</div></article>`).join('')}
 <i class="vline" aria-hidden="true"></i><i class="hline" aria-hidden="true"></i>
 <div class="seal-center"><div id="seal-center"></div></div>
 </div>
@@ -225,10 +228,10 @@ function bind(sec) {
   sec.addEventListener('input', e => {
     const x = e.target, date = S.date;
     if (x.matches('[data-meal]')) { mutate(date, d => { d.meals[x.dataset.meal].text = x.value; }); autosize(x); }
-    else if (x.matches('.tl-text')) { const id = x.closest('li').dataset.id; mutate(date, d => { const it = d.timeline.find(y => y.id === id); if (it) it.text = x.value; }); }
+    else if (x.matches('.tl-text')) { const id = x.closest('li').dataset.id; mutate(date, d => { const it = d.timeline.find(y => y.id === id); if (it) it.text = x.value; }); autosize(x); }
     else if (x.matches('.note-text')) { const id = x.closest('li').dataset.id; mutate(date, d => { const it = d.notes.find(y => y.id === id); if (it) it.text = x.value; }); autosize(x); }
-    else if (x.matches('.g-item')) { const i = +x.dataset.i; mutate(date, d => { while (d.gratitude.length <= i) d.gratitude.push(''); d.gratitude[i] = x.value; }); }
-    else if (x.id === 'note-new') autosize(x);
+    else if (x.matches('.g-item')) { const i = +x.dataset.i; mutate(date, d => { while (d.gratitude.length <= i) d.gratitude.push(''); d.gratitude[i] = x.value; }); autosize(x); }
+    else if (x.id === 'note-new' || x.id === 'tl-new-text') autosize(x);
     if (x.type === 'time') x.previousElementSibling.textContent = x.value || '--:--';
   });
 
@@ -260,7 +263,9 @@ function bind(sec) {
       case 'next': goDate(addDays(date, 1)); break;
       case 'qprev': goQuad(S.quad - 1); break;
       case 'qnext': goQuad(S.quad + 1); break;
-      case 'voice': sfx('tap'); openVoice(); break;
+      case 'go-sync': sfx('tap'); location.hash = 'review'; setTimeout(() => document.querySelector('.acct')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 500); break;
+      case 'sync-x': lsSet('tianji.nosyncbar', true); animateOut(b.closest('.sync-bar'), () => b.closest('.sync-bar')?.remove()); break;
+      case 'voice': sfx('tap'); openVoice(b.dataset.q ? { q: b.dataset.q } : {}); break;
       case 'tl-del': removeWithUndo(date, 'timeline', b.closest('li'), t('tl_deleted')); break;
       case 'note-del': removeWithUndo(date, 'notes', b.closest('li'), t('note_deleted')); break;
       case 'g-more': {
@@ -324,11 +329,12 @@ function bind(sec) {
   sec.addEventListener('keydown', e => {
     const x = e.target;
     if (x.id === 'note-new' && e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); x.form.requestSubmit(); }
-    else if (x.matches('.g-item') && e.key === 'Enter') {
+    else if (x.matches('.g-item') && e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
       e.preventDefault();
       const items = [...sec.querySelectorAll('.g-item')]; const next = items[items.indexOf(x) + 1];
       next ? next.focus() : x.blur();
-    } else if (x.matches('.tl-text') && e.key === 'Enter') { e.preventDefault(); x.blur(); }
+    } else if (x.matches('.tl-text') && e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); x.blur(); }
+    else if (x.id === 'tl-new-text' && e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); x.form.requestSubmit(); }
   });
 
   const quads = sec.querySelector('#quads');
