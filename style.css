@@ -598,3 +598,9 @@ html:lang(en) .v-opt{grid-template-columns:3.6em minmax(0,1fr)}
 .sync-bar .link{min-height:32px;font-weight:600}
 .sync-bar .icon-btn{width:32px;height:32px}
 @media (min-width:900px){.sync-bar{margin:10px 0 0;max-width:560px}}
+
+.v-mixed{display:inline-flex;align-items:center;gap:6px;font-size:15px;color:var(--ink2)}.v-mixed svg{width:16px;height:16px;color:var(--seal)}
+.v-onelang{margin:0;font-size:13.5px;line-height:1.6;color:var(--ink2)}
+.mic:disabled{opacity:.75}
+[data-act=retry][hidden]{display:none}
+.srow p a{color:var(--indigo)}

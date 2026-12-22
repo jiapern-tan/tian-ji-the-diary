@@ -2,6 +2,7 @@
 // 优先用 Claude：在 Claude 里打开时用 sample；其他地方如果在设置里填了自己的 API key 就直接调 Anthropic API。
 // 都没有时用关键词分法（sortByKeywords），比较粗，界面会提醒检查。
 import { MOODS } from './model.js';
+import { askGemini } from './listen.js';
 
 function buildPrompt(transcript, { date, now, lang }) {
   return `You turn a spoken diary entry into structured entries for a four-square journal app.
@@ -57,6 +58,11 @@ export async function sortWithApi(key, transcript, ctx) {
   const j = await r.json();
   const text = (j.content || []).filter(c => c.type === 'text').map(c => c.text).join('');
   return clean(parseLoose(text));
+}
+
+// 自己的 Gemini key：听写和整理用同一个
+export async function sortWithGemini(key, transcript, ctx) {
+  return clean(parseLoose(await askGemini(key, buildPrompt(transcript, ctx), ctx.signal)));
 }
 
 function parseLoose(text) {

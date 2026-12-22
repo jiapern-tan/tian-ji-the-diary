@@ -1,8 +1,8 @@
 // 田记离线缓存：自己的文件先走网络（拿到最新版），断网时用缓存；字体缓存起来
-const V = 'tianji-v5';
+const V = 'tianji-v6';
 const FONTS = 'tianji-fonts';
 const SHELL = ['./', './index.html', './style.css', './manifest.webmanifest', './icons/icon.svg', './icons/icon-192.png',
-  './js/app.js', './js/core.js', './js/dayview.js', './js/review.js', './js/store.js', './js/model.js', './js/streak.js', './js/seal.js', './js/util.js', './js/icons.js', './js/i18n.js', './js/sfx.js', './js/parse.js', './js/voice.js', './js/config.js'];
+  './js/app.js', './js/core.js', './js/dayview.js', './js/review.js', './js/store.js', './js/model.js', './js/streak.js', './js/seal.js', './js/util.js', './js/icons.js', './js/i18n.js', './js/sfx.js', './js/parse.js', './js/voice.js', './js/listen.js', './js/config.js'];
 
 self.addEventListener('install', e => { e.waitUntil(caches.open(V).then(c => c.addAll(SHELL))); self.skipWaiting(); });
 self.addEventListener('activate', e => {

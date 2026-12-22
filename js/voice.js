@@ -2,7 +2,8 @@
 // 自动分好的结果先给你看：字可以改、位置可以换、不要的勾掉，确认后才放进去。
 import { S, getDay, mutate, toast, modal } from './core.js';
 import { t, getLang, qName, mealName, moodName } from './i18n.js';
-import { sortWithClaude, sortWithApi, sortByKeywords } from './parse.js';
+import { sortWithClaude, sortWithApi, sortWithGemini, sortByKeywords } from './parse.js';
+import { recMic, gkey, canRecord } from './listen.js';
 import { sfx } from './sfx.js';
 import { esc, uid, nowHM, todayStr, lsGet, lsSet } from './util.js';
 import { byTime, MEAL_KEYS, MOODS } from './model.js';
@@ -60,7 +61,7 @@ function webMic() {
     dispose() { try { rec?.abort(); } catch { /* 已经停了 */ } },
   };
 }
-const getMic = () => (S.micDenied ? null : S.caps.dictation ? claudeMic(S.caps.dictation) : webMic());
+const getMic = () => (S.micDenied ? null : S.caps.dictation ? claudeMic(S.caps.dictation) : gkey() && canRecord() ? recMic() : webMic());
 
 // —— 放到哪里：每一格的"行" ——
 const clip = (s, n = 14) => { const x = String(s || '').replace(/\s+/g, ' ').trim(); return x.length > n ? x.slice(0, n) + '…' : x; };
@@ -101,7 +102,7 @@ export function openVoice(preset = {}) {
     const direct = target.q !== 'auto';
     stage.innerHTML = `<div class="v-talk">
   <div class="v-opts">
-    <div class="v-opt"><span class="v-ol">${t('v_lang')}</span><div class="chips" role="group" aria-label="${t('v_lang')}">${VLANGS.map(([k, n]) => `<button type="button" class="chip" data-vlang="${k}" aria-pressed="${vlang() === k}">${n}</button>`).join('')}</div></div>
+    ${mic?.mixed ? `<div class="v-opt"><span class="v-ol">${t('v_lang')}</span><span class="v-mixed">${ICON.sparkle}${t('v_mixed')}</span></div>` : `<div class="v-opt"><span class="v-ol">${t('v_lang')}</span><div class="chips" role="group" aria-label="${t('v_lang')}">${VLANGS.map(([k, n]) => `<button type="button" class="chip" data-vlang="${k}" aria-pressed="${vlang() === k}">${n}</button>`).join('')}</div></div>${globalThis.claude ? '' : `<p class="v-onelang">${t('v_onelang')} <button type="button" class="link" data-act="go-gkey">${t('v_onelang_go')}</button></p>`}`}
     <div class="v-opt"><span class="v-ol">${t('v_target')}</span><div class="chips" role="group" aria-label="${t('v_target')}">
       <button type="button" class="chip" data-tq="auto" aria-pressed="${target.q === 'auto'}">${ICON.sparkle}${t('v_auto')}</button>
       ${['meals', 'timeline', 'notes', 'gratitude'].map(q => `<button type="button" class="chip" data-tq="${q}" aria-pressed="${target.q === q}">${qName(q)}</button>`).join('')}
@@ -113,6 +114,7 @@ export function openVoice(preset = {}) {
   <p class="v-state" aria-live="polite">${t('v_idle')}</p>
   <div class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>`
     : `<p class="v-kb">${ICON.mic}<span>${t('v_kb_hint')}</span></p>`}
+  <button class="btn ghost sm" type="button" data-act="retry" ${mic?.hasKept?.() ? '' : 'hidden'}>${t('v_retry')}</button>
   <div class="v-text"><textarea id="v-text" rows="4" placeholder="${t('v_ph')}" ${mic ? '' : 'data-autofocus'}>${esc(text)}</textarea><p class="v-partial" aria-live="polite"></p></div>
   <div class="v-btns"><button class="btn ghost" type="button" data-close>${t('v_cancel')}</button><button class="btn" type="button" data-act="go">${direct ? t('v_put') : ICON.sparkle + t('v_sort')}</button></div>
 </div>`;
@@ -124,10 +126,16 @@ export function openVoice(preset = {}) {
     grow();
     ta.addEventListener('input', () => { text = ta.value; grow(); });
     const h = {
-      final(s) { ta.value = ta.value ? ta.value + s : s.trimStart(); text = ta.value; grow(); ta.scrollTop = ta.scrollHeight; },
+      final(s) { ta.value = ta.value ? ta.value + (mic?.mixed ? '\n' : '') + s : s.trimStart(); text = ta.value; grow(); ta.scrollTop = ta.scrollHeight; },
       partial(s) { part.textContent = s; },
+      tick(s) { if (stateEl?.isConnected) stateEl.textContent = `${t('v_listening')} ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; },
       state(st, reason) {
         if (!btn?.isConnected) return;
+        const busy = st === 'writing';
+        btn.disabled = busy; stage.querySelector('[data-act="go"]').disabled = busy;
+        stage.querySelectorAll('.v-opts button').forEach(x => { x.disabled = busy || (mic?.mixed && st === 'listening'); });
+        stage.querySelector('[data-act="retry"]').hidden = !(st === 'idle' && mic?.hasKept?.());
+        if (busy) { btn.classList.remove('on'); btn.classList.add('starting'); stage.querySelector('.eq')?.classList.remove('on'); stateEl.textContent = t('v_writing'); sfx('micOff'); return; }
         const on = st === 'listening' || st === 'starting';
         btn.classList.toggle('on', st === 'listening');
         btn.classList.toggle('starting', st === 'starting');
@@ -143,6 +151,8 @@ export function openVoice(preset = {}) {
         h.lastCode = code; h.lastAt = Date.now();
         if (code === 'not_granted') { S.micDenied = true; toast(t('v_mic_denied'), { ms: 5000 }); mic?.dispose(); mic = null; talk(); return; }
         if (code === 'unavailable') { toast(withLang ? t('v_lang_unavail') : t('v_mic_fail'), { ms: 5000 }); return; }
+        if (code === 'cancelled') return;
+        if (mic?.mixed) { toast(t(code === 'silent' ? 'v_silent' : code === 'bad_key' ? 'g_bad' : code === 'rate_limited' ? 'v_g_limit' : 'v_g_fail'), { ms: 6000 }); return; }
         toast(code === 'rate_limited' ? t('v_mic_busy') : t('v_mic_fail'));
       },
     };
@@ -151,9 +161,11 @@ export function openVoice(preset = {}) {
       sfx('micOn');
       mic.start(h);   // 必须直接在点击里开始，不能先 await
     });
+    stage.querySelector('[data-act="retry"]').addEventListener('click', () => mic?.retry?.(h));
     stage.querySelector('.v-opts').addEventListener('click', async e => {
       const b = e.target.closest('button');
       if (!b) return;
+      if (b.dataset.act === 'go-gkey') { close(); location.hash = 'review'; setTimeout(() => document.querySelector('#gkey-row')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 600); return; }
       if (b.dataset.vlang) {
         lsSet('tianji.vlang', b.dataset.vlang); sfx('tap');
         stage.querySelectorAll('[data-vlang]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
@@ -170,7 +182,9 @@ export function openVoice(preset = {}) {
     stage.querySelector('#v-time')?.addEventListener('input', e => { tlTime = e.target.value; e.target.previousElementSibling.textContent = tlTime || '--:--'; });
     stage.querySelector('#v-time')?.addEventListener('click', e => { try { e.target.showPicker(); } catch { /* 不让弹也没关系 */ } });
     stage.querySelector('[data-act="go"]').addEventListener('click', async () => {
-      if (mic?.active()) await mic.stop();
+      const was = mic?.active();
+      if (was) await mic.stop();
+      if (!ta.isConnected || (was && mic?.hasKept?.())) return;   // 关掉了，或者这段还没写成文字
       const raw = ta.value.trim();
       text = raw;
       if (!raw) { toast(t('v_empty')); ta.focus(); return; }
@@ -217,6 +231,7 @@ export function openVoice(preset = {}) {
     try {
       if (S.caps.sample) res = await sortWithClaude(S.caps.sample, raw, ctx);
       else if (key) res = await sortWithApi(key, raw, ctx);
+      else if (gkey()) res = await sortWithGemini(gkey(), raw, ctx);
       else { await new Promise(r => setTimeout(r, 450)); res = sortByKeywords(raw); note = t('v_simple'); }
     } catch (e) {
       if (e?.code === 'cancelled' || abort.signal.aborted) { talk(); return; }

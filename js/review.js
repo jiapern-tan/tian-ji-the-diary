@@ -7,6 +7,7 @@ import { sealSVG } from './seal.js';
 import { MILESTONES, nextMilestone, MAX_CARDS } from './streak.js';
 import { ICON } from './icons.js';
 import { sfx, sfxOn, setSfx } from './sfx.js';
+import { checkKey } from './listen.js';
 import { syncConfigured, getSupabase, getSyncState, onSyncState } from './store.js';
 import { lsGet } from './util.js';
 
@@ -83,7 +84,7 @@ export function renderReview(el, { animate = true } = {}) {
     <select id="remind" aria-label="${t('remind')}">${[0, 19, 20, 21, 22, 23].map(h => `<option value="${h}" ${S.remind === h ? 'selected' : ''}>${h ? pad(h) + ':00' : t('remind_off')}</option>`).join('')}</select></div>
   <div class="srow"><div><b>${t('cal_remind')}</b><p>${t('cal_remind_desc')}</p></div>
     <div class="sbtns"><a class="btn ghost" id="gcal" href="${esc(gcalLink())}" target="_blank" rel="noopener">${ICON.bell}${t('cal_google')}</a><button class="btn ghost" type="button" data-act="ics">${ICON.download}${t('cal_ics')}</button></div></div>
-  ${!globalThis.claude ? keyRow() : ''}
+  ${!globalThis.claude ? gRow() + keyRow() : ''}
   <div class="srow"><div><b>${t('backup')}</b><p>${t('backup_desc')}</p></div>
     <div class="sbtns"><button class="btn ghost" type="button" data-act="export">${ICON.download}${t('export')}</button><label class="btn ghost">${ICON.upload}${t('import')}<input class="vh" type="file" accept="application/json,.json" id="import"></label></div></div>
   <div class="srow"><div><b>${t('where')}</b><p>${S.store?.kind === 'cloud' ? t('where_cloud') : S.store?.kind === 'sync' ? t('where_sync') : S.store?.kind === 'local' ? (syncConfigured() ? t('where_local_login') : t('where_local')) : t('where_memory')}</p></div></div>
@@ -114,6 +115,11 @@ function acctRow() {
     <p class="acct-msg" id="acct-msg" aria-live="polite"></p>
     <form class="acct-f" id="acct-code" hidden><input id="acct-otp" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="${t('acct_code_ph')}"><button class="btn ghost" type="submit">${t('acct_verify')}</button></form>
   </div></div>`;
+}
+function gRow() {
+  const has = !!lsGet('tianji.gkey', '');
+  return `<div class="srow" id="gkey-row"><div><b>${t('g_row')}${has ? ` <span class="ok-tag">${t('g_on')}</span>` : ''}</b><p>${t('g_desc')} <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">${t('g_get')}</a></p><p>${t('g_priv')}</p>
+    <form class="acct-f" id="gkey-f"><input type="password" id="gkey" autocomplete="off" spellcheck="false" aria-label="${t('g_ph')}" placeholder="${has ? '••••••••' : t('g_ph')}"><button class="btn ghost" type="submit">${t('ai_save')}</button>${has ? `<button class="btn ghost" type="button" data-act="gkey-clear">${t('ai_clear')}</button>` : ''}</form></div></div>`;
 }
 function keyRow() {
   const has = !!lsGet('tianji.akey', '');
@@ -282,6 +288,7 @@ function bind(sec) {
         try { await S.store.signOut(); } catch { /* 已经退出 */ }
         toast(t('acct_out_t')); setTimeout(() => location.reload(), 700); break;
       }
+      case 'gkey-clear': localStorage.removeItem('tianji.gkey'); toast(t('ai_cleared')); refreshReview(); break;
       case 'akey-clear': localStorage.removeItem('tianji.akey'); toast(t('ai_cleared')); refreshReview(); break;
       case 'ics': {
         try { const ok = await saveFile('tianji-reminder.ics', icsText(), 'text/calendar'); toast(ok ? '✓ .ics' : t('export_no')); }
@@ -305,6 +312,16 @@ function bind(sec) {
   sec.addEventListener('submit', async e => {
     e.preventDefault();
     const f = e.target;
+    if (f.id === 'gkey-f') {
+      const v = f.querySelector('#gkey').value.trim();
+      if (!v) return;
+      const b = f.querySelector('[type=submit]'); b.disabled = true;
+      const ok = await checkKey(v);
+      b.disabled = false;
+      if (ok === 'bad') { toast(t('g_bad'), { ms: 6000 }); return; }
+      lsSet('tianji.gkey', v); sfx('done'); toast(t(ok === 'ok' ? 'g_saved' : 'g_saved_unknown'), { ms: 5000 }); refreshReview();
+      return;
+    }
     if (f.id === 'akey-f') {
       const v = f.querySelector('#akey').value.trim();
       if (!v) return;
