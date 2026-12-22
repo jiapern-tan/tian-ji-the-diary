@@ -84,6 +84,14 @@ async function cloudStore() {
 
 // —— 登录后的同步（Supabase） ——
 const PENDING = 'tianji.pending';
+// 没同步成功的真正原因：没网 / 数据库还没设置（setup.sql 没跑）/ 其他
+function whyFailed(e) {
+  if (navigator.onLine === false) return 'offline';
+  const m = `${e?.code || ''} ${e?.message || e || ''}`;
+  if (/PGRST205|42P01|42501|schema cache|does not exist|Bucket not found|row-level security/i.test(m)) return 'setup';
+  if (/fetch|network|timeout/i.test(m)) return 'offline';
+  return 'error';
+}
 function supaStore(sb, session, local) {
   const uid = session.user.id;
   const pend = () => new Set(lsGet(PENDING, []));
@@ -128,11 +136,11 @@ function supaStore(sb, session, local) {
     const cloud = await pull();
     const mine = await local.all();
     const p = pend();
-    let failed = false;
+    let failed = '';
     for (const [date, ld] of Object.entries(mine)) {
       const cd = cloud[date];
       if (!cd || (ld.updatedAt || 0) > (cd.updatedAt || 0) || p.has(date)) {
-        try { await push(ld); p.delete(date); cloud[date] = ld; } catch (e) { console.warn('上传失败', date, e); failed = true; }
+        try { await push(ld); p.delete(date); cloud[date] = ld; } catch (e) { console.warn('上传失败', date, e); failed = whyFailed(e); }
       }
     }
     setPend(p);
@@ -140,14 +148,14 @@ function supaStore(sb, session, local) {
       const ld = mine[date];
       if (!ld || (cd.updatedAt || 0) > (ld.updatedAt || 0)) await local.save(cd);
     }
-    setSync(failed ? 'offline' : 'ok');
+    setSync(failed || 'ok');
     return cloud;
   }
   async function run() {
     if (running) return running;
     running = (async () => {
       try { const cloud = await syncAll(); onDaysCb?.(cloud, { fromCache: false }); }
-      catch (e) { console.warn('同步失败，先用本机的', e); setSync('offline'); onDaysCb?.(await local.all(), { fromCache: false }); }
+      catch (e) { console.warn('同步失败，先用本机的', e); setSync(whyFailed(e)); onDaysCb?.(await local.all(), { fromCache: false }); }
       finally { running = null; }
     })();
     return running;
@@ -183,7 +191,7 @@ function supaStore(sb, session, local) {
       } catch (e) {
         console.warn('先存在本机，有网再传', e);
         const p = pend(); p.add(day.date); setPend(p);
-        setSync('offline');
+        setSync(whyFailed(e));
       }
     },
     async upload(blob) {

@@ -589,7 +589,7 @@ html:lang(en) .v-opt{grid-template-columns:3.6em minmax(0,1fr)}
 .sync-st{margin:6px 0 0!important;font-size:13px!important;color:var(--ink3)!important}
 .sync-st[data-s=ok]::before{content:"● ";color:#4f8a5b}
 .sync-st[data-s=syncing]::before{content:"● ";color:var(--indigo)}
-.sync-st[data-s=offline]::before{content:"● ";color:var(--seal)}
+.sync-st:is([data-s=offline],[data-s=setup],[data-s=error])::before{content:"● ";color:var(--seal)}
 .ok-tag{display:inline-block;margin-left:8px;padding:2px 8px;border-radius:999px;font:600 12px/1.4 var(--serif);color:var(--sealtx);background:var(--seal);vertical-align:2px}
 #splash .sp-sub .zh{font:500 17px/1 var(--kai);letter-spacing:.3em;font-style:normal}
 .v-text textarea:focus-visible,.vtext:focus-visible,.acct-f input:focus-visible,.note-add textarea:focus-visible,.vdest:focus-visible,.vsel:focus-visible{outline:none}
