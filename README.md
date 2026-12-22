@@ -34,7 +34,9 @@
    - Redirect URLs 也加同一个网址 → **Save**。
 5. 左边 **Project Settings** → **API**（新版叫 **API Keys** / **Data API**）：复制 **Project URL** 和 **anon public key**（新项目叫 **publishable key**）。
 6. 把这两个值填进 `js/config.js`（在 GitHub 网页上点那个文件 → 铅笔图标 → 填好 → Commit），或者直接发给 Claude 帮你填。一两分钟后网站的设置里就会出现「登录同步」。
-7. （可选）**Authentication → Email Templates → Magic Link** 里加上 `{{ .Token }}`，登录邮件就会带 6 位数字。在已经装到手机的 app 里，直接输入数字登录会比点链接方便。
+7. （可选，要先接自己的 SMTP 寄信服务）**Authentication → Email Templates → Magic Link** 里加上 `{{ .Token }}`，登录邮件就会带 6 位数字。
+
+> Supabase 自带的寄信服务只寄给项目成员，一小时最多 2 封。要开放给别人登录，得先在 Authentication → Emails → SMTP Settings 接自己的寄信服务。
 
 > 这两个值本来就是公开的，不用保密。每个人只能读写自己的日记，靠的是 `setup.sql` 里的权限规则。
 > 开放给别人用时要知道：日记存在这个 Supabase 项目里，项目主人从后台在技术上看得到数据库内容。

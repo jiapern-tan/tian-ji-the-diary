@@ -1,5 +1,5 @@
 // 田记离线缓存：自己的文件先走网络（拿到最新版），断网时用缓存；字体缓存起来
-const V = 'tianji-v3';
+const V = 'tianji-v4';
 const FONTS = 'tianji-fonts';
 const SHELL = ['./', './index.html', './style.css', './manifest.webmanifest', './icons/icon.svg', './icons/icon-192.png',
   './js/app.js', './js/core.js', './js/dayview.js', './js/review.js', './js/store.js', './js/model.js', './js/streak.js', './js/seal.js', './js/util.js', './js/icons.js', './js/i18n.js', './js/sfx.js', './js/parse.js', './js/voice.js', './js/config.js'];
