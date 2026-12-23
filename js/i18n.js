@@ -8,6 +8,7 @@ const MONTH_EN = ['January', 'February', 'March', 'April', 'May', 'June', 'July'
 const STR = {
   zh: {
     title: '田记 · 四象限日记',
+    side_aria: '侧栏导航', side_open: '打开侧栏', side_close: '收起侧栏', side_write: '写日记', side_today: '今天', side_voice: '说一说', side_streak: '连续天数', side_set: '设置', side_sync: '登录同步', side_listen: '混着听', side_allset: '全部设置',
     tab_today: '今日', tab_review: '回顾',
     lang_btn: 'EN', lang_aria: 'Switch to English',
     boot: '正在翻开日记本…', boot_retry: '云端暂时没有回应，正在重试…',
@@ -89,7 +90,7 @@ const STR = {
     v_g_limit: '免费额度暂时用完了，录音还在，等一下按「再试一次」。', v_g_fail: '没写成功，录音还在，按「再试一次」。',
     g_row: '混着听', g_on: '已开启', g_desc: '一句话里混着中文、English、Melayu 也听得懂，也会帮你分进四格。需要你自己的 Google Gemini key，免费，不用绑卡；别在 Google 那边开通付费就不会收钱。', g_get: '去拿 key',
     g_priv: '录音和最近写过的一些内容（用来写对人名）会发给 Google。用免费额度时，Google 可以拿内容改进产品；付费的不会。key 只存在这台设备。',
-    g_ph: 'Gemini API key', g_bad: 'Gemini key 不对，检查一下有没有复制完整。', g_saved: '开好了，去「说一说」试试看。', g_saved_unknown: '存好了，但现在没法确认 key 能不能用，去「说一说」试试看。',
+    gk_ph: 'Gemini API key', g_bad: 'Gemini key 不对，检查一下有没有复制完整。', g_saved: '开好了，去「说一说」试试看。', g_saved_unknown: '存好了，但现在没法确认 key 能不能用，去「说一说」试试看。',
     ai_row: '用 Claude 整理（要付费，可以不管）', ai_desc: '在 Claude 里打开田记时，"说一说"会自动用 Claude 整理。这个网址里没有 Claude，可以填你自己的 Anthropic API key，让它用 Claude 来分。key 只存在这台设备，只会发给 Anthropic，用量算在你的 API 账户。',
     ai_ph: 'sk-ant-…', ai_save: '保存', ai_clear: '清除', ai_saved: '保存好了，下次"说一说"会用 Claude 整理。', ai_cleared: '已清除', ai_on: '已接上 Claude',
     ai_bad_key: 'API key 不对，去设置里检查一下。',
@@ -108,6 +109,7 @@ const STR = {
   },
   en: {
     title: 'Tianji · Four-Square Journal',
+    side_aria: 'Sidebar', side_open: 'Open sidebar', side_close: 'Close sidebar', side_write: 'Write', side_today: 'Today', side_voice: 'Speak', side_streak: 'Streak', side_set: 'Settings', side_sync: 'Sync', side_listen: 'Mixed listening', side_allset: 'All settings',
     tab_today: 'Today', tab_review: 'Review',
     lang_btn: '中', lang_aria: '切换到中文',
     boot: 'Opening your journal…', boot_retry: 'The cloud isn’t answering yet. Retrying…',
@@ -187,7 +189,7 @@ const STR = {
     v_g_limit: 'The free quota is used up for now. Your recording is still here, so try again in a bit.', v_g_fail: 'That didn’t work. Your recording is still here, so tap Try again.',
     g_row: 'Mixed listening', g_on: 'On', g_desc: 'Understands Chinese, English and Malay in the same sentence, and sorts it into the four squares. Needs your own Google Gemini key. It’s free with no card, as long as you don’t turn on billing at Google.', g_get: 'Get a key',
     g_priv: 'Recordings, plus some of your recent entries (to spell names right), go to Google. On the free quota Google may use them to improve its products; on paid it doesn’t. The key stays on this device.',
-    g_ph: 'Gemini API key', g_bad: 'That Gemini key doesn’t work. Check you copied all of it.', g_saved: 'It’s on. Try Speak.', g_saved_unknown: 'Saved, but I couldn’t check the key just now. Try Speak.',
+    gk_ph: 'Gemini API key', g_bad: 'That Gemini key doesn’t work. Check you copied all of it.', g_saved: 'It’s on. Try Speak.', g_saved_unknown: 'Saved, but I couldn’t check the key just now. Try Speak.',
     ai_row: 'Sort with Claude (paid, skip it if you like)', ai_desc: 'Opened inside Claude, Speak sorts with Claude automatically. This address has no Claude, so you can add your own Anthropic API key to sort with Claude here. The key stays on this device, is only sent to Anthropic, and usage goes to your API account.',
     ai_ph: 'sk-ant-…', ai_save: 'Save', ai_clear: 'Remove', ai_saved: 'Saved. Speak will sort with Claude next time.', ai_cleared: 'Removed', ai_on: 'Claude connected',
     ai_bad_key: 'The API key was rejected. Check it in Settings.',

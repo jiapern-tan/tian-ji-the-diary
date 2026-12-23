@@ -604,3 +604,35 @@ html:lang(en) .v-opt{grid-template-columns:3.6em minmax(0,1fr)}
 .mic:disabled{opacity:.75}
 [data-act=retry][hidden]{display:none}
 .srow p a{color:var(--indigo)}
+
+/* —— 侧栏 —— */
+.menu-btn{flex:none;width:36px;height:36px;margin-left:-6px;border-radius:50%;display:grid;place-items:center;color:var(--ink2)}
+.menu-btn:hover{color:var(--ink);background:color-mix(in srgb,var(--ink) 6%,transparent)}
+.side{position:fixed;inset:0 auto 0 0;z-index:41;width:min(280px,82vw);display:flex;flex-direction:column;background:var(--card);border-right:1px solid var(--line);padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom) env(safe-area-inset-left);transform:translateX(-102%);visibility:hidden;transition:transform .32s cubic-bezier(.2,.8,.2,1),visibility 0s .32s;view-transition-name:side}
+.side.open{transform:none;visibility:visible;transition:transform .32s cubic-bezier(.2,.8,.2,1),visibility 0s}
+.side-h{flex:none;display:flex;align-items:center;gap:10px;height:var(--bar);padding:0 10px 0 20px;font-family:var(--serif)}
+.side-h b{font-size:20px;letter-spacing:.12em;flex:1}
+.side-b{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:4px 10px 16px}
+.side h3{margin:16px 10px 4px;font:600 13px/1.4 var(--serif);color:var(--ink2);letter-spacing:.08em}
+.side ul{list-style:none;margin:0;padding:0}
+.side li button{width:100%;display:flex;align-items:center;gap:12px;min-height:42px;padding:0 10px;border-radius:6px;font:400 16px/1.3 var(--kai);color:var(--ink);text-align:left}
+.side li svg{flex:none;width:18px;height:18px;color:var(--ink2)}
+.side li button:hover{background:color-mix(in srgb,var(--ink) 5%,transparent)}
+.side li button[aria-current]{background:color-mix(in srgb,var(--seal) 10%,transparent)}
+.side li button[aria-current] svg{color:var(--seal)}
+.side-f{flex:none;padding:10px 20px 14px;border-top:1px solid var(--line)}
+.scrim{position:fixed;inset:0;z-index:40;background:rgba(20,17,13,.42);animation:fade .22s ease both}
+.scrim[hidden]{display:none}
+.blk,.srow,.quad{scroll-margin-top:calc(var(--bar) + 14px)}
+.srow.ping{animation:ping 1.5s ease .35s}
+@keyframes ping{0%,100%{background:transparent}30%{background:color-mix(in srgb,var(--seal) 12%,transparent)}}
+@media (max-width:460px){.bar .logo,.bar .lang{display:none}}
+@media (min-width:1100px){
+  .side{width:216px;z-index:21}
+  .side-f{display:none}
+  .side li button{min-height:38px}
+  body{transition:padding-left .32s cubic-bezier(.2,.8,.2,1)}
+  html.side-on body{padding-left:216px}
+  html.side-on .bar .logo{display:none}
+}
+.acct-f[hidden]{display:none}

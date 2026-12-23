@@ -12,6 +12,7 @@ import { reduced } from './core.js';
 import { t, getLang, setLang, applyDocLang, msName } from './i18n.js';
 import { sfx, sfxOn, setSfx } from './sfx.js';
 import { ICON } from './icons.js';
+import { paintSide, spy, setSideHooks } from './side.js';
 
 const view = document.getElementById('view');
 document.querySelector('.logo-mark').innerHTML = LOGO;
@@ -25,6 +26,7 @@ function paintBar() {
   lb.textContent = t('lang_btn');
   lb.setAttribute('aria-label', t('lang_aria'));
   paintSnd();
+  paintSide();
   document.querySelectorAll('.tabs a').forEach(a => a.setAttribute('aria-current', a.dataset.v === S.view ? 'page' : 'false'));
 }
 // 一键开关音效
@@ -84,6 +86,7 @@ function render({ animate = true } = {}) {
   }
   if (S.view === 'review') renderReview(view, { animate }); else renderDay(view);
   updateBar();
+  spy();
 }
 
 function route() {
@@ -109,6 +112,10 @@ function switchLang(l) {
   transition(() => { const y = scrollY; render({ animate: false }); scrollTo(0, y); });
 }
 document.getElementById('lang').addEventListener('click', e => { sfx('flip'); bounce(e.currentTarget); switchLang(getLang() === 'zh' ? 'en' : 'zh'); });
+setSideHooks({
+  today: () => { if (S.loaded && S.date !== todayStr()) { sfx('flip'); transition(() => { S.date = todayStr(); render(); }, 'next'); } },
+  lang: () => { sfx('flip'); switchLang(getLang() === 'zh' ? 'en' : 'zh'); },
+});
 document.getElementById('streak').addEventListener('click', () => { location.hash = 'review'; });
 // 已经在「今日」但翻到了别的日子：点「今日」或标志就回到今天
 for (const a of document.querySelectorAll('.tabs a[data-v=today], .logo')) {

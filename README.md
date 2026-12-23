@@ -30,7 +30,7 @@
 2. **New project**：名字填 `tianji`，Region 选 **Southeast Asia (Singapore)**，数据库密码自己设一个并记下来 → **Create new project**，等一两分钟。
 3. 左边 **SQL Editor** → **New query** → 把这个仓库里 `supabase/setup.sql` 的内容整段贴进去 → **Run**，看到 Success 就好。
 4. 左边 **Authentication** → **URL Configuration**：
-   - Site URL 填 `https://jiapern-tan.github.io/tian-ji-the-diary/`
+   - Site URL 填 `你的网址`
    - Redirect URLs 也加同一个网址 → **Save**。
 5. 左边 **Project Settings** → **API**（新版叫 **API Keys** / **Data API**）：复制 **Project URL** 和 **anon public key**（新项目叫 **publishable key**）。
 6. 把这两个值填进 `js/config.js`（在 GitHub 网页上点那个文件 → 铅笔图标 → 填好 → Commit），或者直接发给 Claude 帮你填。一两分钟后网站的设置里就会出现「登录同步」。

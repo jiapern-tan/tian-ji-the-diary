@@ -8,6 +8,7 @@
 <meta name="theme-color" content="#F4F2EC" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#15181D" media="(prefers-color-scheme: dark)">
 <meta name="description" content="田记 · 四象限日记：三餐、时间轴、碎碎念、感恩，写满四格盖一枚章。">
+<meta name="robots" content="noindex, nofollow">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
@@ -30,7 +31,10 @@
     <p class="sp-l"><span class="zh">写满了，就盖一枚章。</span><span class="en">Fill all four, and stamp the day.</span></p>
   </div>
 </div>
+<aside class="side" id="side" inert></aside>
+<div class="scrim" id="scrim" hidden></div>
 <header class="bar">
+  <button class="menu-btn" id="menu" type="button" aria-controls="side" aria-expanded="false"></button>
   <a class="logo" href="#today" aria-label="田记，回到今天"><span class="logo-mark"></span><span class="logo-tx">田记</span></a>
   <button class="streak" id="streak" type="button" hidden></button>
   <nav class="tabs" aria-label="Tianji">

@@ -172,7 +172,7 @@ function goDate(date) {
   transition(() => { S.date = date; renderDay(root); }, dir);
 }
 
-function goQuad(i, smooth = true) {
+export function goQuad(i, smooth = true) {
   i = Math.max(0, Math.min(3, i));
   if (i !== S.quad) sfx('tap');
   S.quad = i;

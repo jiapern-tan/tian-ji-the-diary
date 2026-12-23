@@ -24,7 +24,7 @@ export function renderReview(el, { animate = true } = {}) {
   const msg = st.todayDone ? t('msg_done') : st.streak > 0 ? t('msg_keep', { n: st.streak + 1 }) : st.total ? t('msg_restart') : t('msg_first');
   const lang = getLang();
   el.innerHTML = `<section class="rv ${animate ? 'enter' : ''}">
-<div class="hero">
+<div class="hero" id="sec-streak">
   <div class="hero-n ${st.todayDone ? 'done' : ''}"><span class="lbl">${t('hero_lbl')}</span><b id="hero-num">${animate && !reduced() ? 0 : st.streak}</b><span class="unit">${lang === 'en' ? (st.streak === 1 ? 'day' : 'days') : '日'}</span></div>
   <div class="hero-s">
     <p class="msg">${msg}</p>
@@ -38,7 +38,7 @@ export function renderReview(el, { animate = true } = {}) {
 </div>
 
 <div class="duo">
-<section class="blk">
+<section class="blk" id="sec-cal">
   <div class="blk-h"><h2>${t('cal')}</h2><div class="mnav"><button class="icon-btn" type="button" data-act="mprev" aria-label="${t('m_prev')}">${ICON.left}</button><span id="mlabel"></span><button class="icon-btn" type="button" data-act="mnext" aria-label="${t('m_next')}">${ICON.right}</button></div></div>
   <div class="cal-w">${weekHeads().map(w => `<span>${w}</span>`).join('')}</div>
   <div class="cal" id="cal"></div>
@@ -46,7 +46,7 @@ export function renderReview(el, { animate = true } = {}) {
   <p class="rule">${t('rule', { max: MAX_CARDS })}</p>
 </section>
 
-<section class="blk">
+<section class="blk" id="sec-yinpu">
   <div class="blk-h"><h2>${t('yinpu')}</h2><p class="sub">${t('yinpu_sub')}</p></div>
   <div class="yinpu">${MILESTONES.map((m, i) => {
     const got = st.best >= m.n;
@@ -55,7 +55,7 @@ export function renderReview(el, { animate = true } = {}) {
 </section>
 </div>
 
-<section class="blk">
+<section class="blk" id="sec-quad">
   <div class="blk-h"><h2>${t('byquad')}</h2>
     <div class="seg" role="group" aria-label="${t('range_aria')}">${[['7', t('r7')], ['month', t('rmonth')], ['all', t('rall')]].map(([k, n]) => `<button type="button" data-range="${k}" aria-pressed="${S.rrange === k}">${n}</button>`).join('')}</div>
   </div>
@@ -63,7 +63,7 @@ export function renderReview(el, { animate = true } = {}) {
   <div id="rbody" class="rbody"></div>
 </section>
 
-<section class="blk jar">
+<section class="blk jar" id="sec-jar">
   <div class="jar-art" id="jar-art">${ICON.jar}</div>
   <div class="jar-c">
     <h2>${t('jar')}</h2>
@@ -73,19 +73,19 @@ export function renderReview(el, { animate = true } = {}) {
   </div>
 </section>
 
-<section class="blk set">
+<section class="blk set" id="sec-set">
   <h2>${t('settings')}</h2>
   ${syncConfigured() ? acctRow() : ''}
   <div class="srow"><div><b>${t('lang_row')}</b><p>${t('lang_desc')}</p></div>
     <div class="seg" role="group" aria-label="${t('lang_row')}"><button type="button" data-lang="zh" aria-pressed="${lang === 'zh'}">中文</button><button type="button" data-lang="en" aria-pressed="${lang === 'en'}">English</button></div></div>
   <div class="srow"><div><b>${t('sound_row')}</b><p>${t('sound_desc')}</p></div>
     <button type="button" class="switch" role="switch" id="sfx" aria-checked="${sfxOn()}" aria-label="${t('sound_row')}"><i></i></button></div>
-  <div class="srow"><div><b>${t('remind')}</b><p>${t('remind_desc')}</p></div>
+  <div class="srow" id="sec-remind"><div><b>${t('remind')}</b><p>${t('remind_desc')}</p></div>
     <select id="remind" aria-label="${t('remind')}">${[0, 19, 20, 21, 22, 23].map(h => `<option value="${h}" ${S.remind === h ? 'selected' : ''}>${h ? pad(h) + ':00' : t('remind_off')}</option>`).join('')}</select></div>
   <div class="srow"><div><b>${t('cal_remind')}</b><p>${t('cal_remind_desc')}</p></div>
     <div class="sbtns"><a class="btn ghost" id="gcal" href="${esc(gcalLink())}" target="_blank" rel="noopener">${ICON.bell}${t('cal_google')}</a><button class="btn ghost" type="button" data-act="ics">${ICON.download}${t('cal_ics')}</button></div></div>
   ${!globalThis.claude ? gRow() + keyRow() : ''}
-  <div class="srow"><div><b>${t('backup')}</b><p>${t('backup_desc')}</p></div>
+  <div class="srow" id="sec-backup"><div><b>${t('backup')}</b><p>${t('backup_desc')}</p></div>
     <div class="sbtns"><button class="btn ghost" type="button" data-act="export">${ICON.download}${t('export')}</button><label class="btn ghost">${ICON.upload}${t('import')}<input class="vh" type="file" accept="application/json,.json" id="import"></label></div></div>
   <div class="srow"><div><b>${t('where')}</b><p>${S.store?.kind === 'cloud' ? t('where_cloud') : S.store?.kind === 'sync' ? t('where_sync') : S.store?.kind === 'local' ? (syncConfigured() ? t('where_local_login') : t('where_local')) : t('where_memory')}</p></div></div>
   <p class="ver">${t('ver', { n: st.written })}</p>
@@ -107,10 +107,10 @@ let acctEmail = '';
 function acctRow() {
   if (S.store?.kind === 'sync') {
     const st = getSyncState();
-    return `<div class="srow acct"><div><b>${t('acct_in', { email: esc(S.store.email) })}</b><p>${t('acct_in_desc')}</p><p class="sync-st" id="sync-st" data-s="${st}">${st ? t('sync_' + st) : ''}</p></div>
+    return `<div class="srow acct" id="sec-sync"><div><b>${t('acct_in', { email: esc(S.store.email) })}</b><p>${t('acct_in_desc')}</p><p class="sync-st" id="sync-st" data-s="${st}">${st ? t('sync_' + st) : ''}</p></div>
     <div class="sbtns"><button class="btn ghost" type="button" data-act="sync-now">${t('sync_now')}</button><button class="btn ghost" type="button" data-act="acct-out">${t('acct_out')}</button></div></div>`;
   }
-  return `<div class="srow acct"><div><b>${t('acct')}</b><p>${t('acct_desc')}</p>
+  return `<div class="srow acct" id="sec-sync"><div><b>${t('acct')}</b><p>${t('acct_desc')}</p>
     <form class="acct-f" id="acct-f"><input type="email" id="acct-email" autocomplete="email" inputmode="email" placeholder="${t('acct_email_ph')}" value="${esc(acctEmail)}" required><button class="btn" type="submit">${t('acct_send')}</button></form>
     <p class="acct-msg" id="acct-msg" aria-live="polite"></p>
     <form class="acct-f" id="acct-code" hidden><input id="acct-otp" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="${t('acct_code_ph')}"><button class="btn ghost" type="submit">${t('acct_verify')}</button></form>
@@ -119,7 +119,7 @@ function acctRow() {
 function gRow() {
   const has = !!lsGet('tianji.gkey', '');
   return `<div class="srow" id="gkey-row"><div><b>${t('g_row')}${has ? ` <span class="ok-tag">${t('g_on')}</span>` : ''}</b><p>${t('g_desc')} <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">${t('g_get')}</a></p><p>${t('g_priv')}</p>
-    <form class="acct-f" id="gkey-f"><input type="password" id="gkey" autocomplete="off" spellcheck="false" aria-label="${t('g_ph')}" placeholder="${has ? '••••••••' : t('g_ph')}"><button class="btn ghost" type="submit">${t('ai_save')}</button>${has ? `<button class="btn ghost" type="button" data-act="gkey-clear">${t('ai_clear')}</button>` : ''}</form></div></div>`;
+    <form class="acct-f" id="gkey-f"><input type="password" id="gkey" autocomplete="off" spellcheck="false" aria-label="${t('gk_ph')}" placeholder="${has ? '••••••••' : t('gk_ph')}"><button class="btn ghost" type="submit">${t('ai_save')}</button>${has ? `<button class="btn ghost" type="button" data-act="gkey-clear">${t('ai_clear')}</button>` : ''}</form></div></div>`;
 }
 function keyRow() {
   const has = !!lsGet('tianji.akey', '');

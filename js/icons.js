@@ -2,6 +2,14 @@
 const svg = (d, w = 22) => `<svg viewBox="0 0 24 24" width="${w}" height="${w}" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 
 export const ICON = {
+  menu: svg('<path d="M4 7h16M4 12h16M4 17h10"/>', 20),
+  today: svg('<path d="M5 4h14v16H5z"/><path d="M12 4v16M5 12h14"/>', 18),
+  flame: svg('<path d="M12 21a6 6 0 0 0 6-6c0-5-5-6-5-12-3 2-7 6-7 11.5a6 6 0 0 0 6 6.5z"/>', 18),
+  cal: svg('<path d="M4 6h16v14H4zM4 10.5h16M8 3v4M16 3v4"/>', 18),
+  stamp: svg('<path d="M9 13c1-3-1-4-1-6a4 4 0 0 1 8 0c0 2-2 3-1 6"/><path d="M5 13h14v4H5zM5 20.5h14"/>', 18),
+  grid: svg('<path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/>', 18),
+  sync: svg('<path d="M4 11a8 8 0 0 1 14-4.5L20 9M20 4v5h-5M20 13a8 8 0 0 1-14 4.5L4 15M4 20v-5h5"/>', 18),
+  gear: svg('<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>', 18),
   left: svg('<path d="M15 5l-7 7 7 7"/>'),
   right: svg('<path d="M9 5l7 7-7 7"/>'),
   x: svg('<path d="M6 6l12 12M18 6L6 18"/>', 18),
